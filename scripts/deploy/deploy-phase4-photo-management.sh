@@ -93,8 +93,8 @@ init_config() {
     fi
 
     print_info "Immich Configuration"
-    read -rp "Immich version [${IMMICH_VERSION:-v2.5.6}]: " input
-    IMMICH_VERSION="${input:-${IMMICH_VERSION:-v2.5.6}}"
+    read -rp "Immich version [${IMMICH_VERSION:-v3.3.6}]: " input
+    IMMICH_VERSION="${input:-${IMMICH_VERSION:-v3.3.6}}"
 
     read -rp "Immich domain [${IMMICH_DOMAIN:-photos.${INTERNAL_SUBDOMAIN:-home.mydomain.com}}]: " input
     IMMICH_DOMAIN="${input:-${IMMICH_DOMAIN:-photos.${INTERNAL_SUBDOMAIN:-home.mydomain.com}}}"

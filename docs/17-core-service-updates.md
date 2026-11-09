@@ -38,7 +38,7 @@ sudo bash /opt/homeserver/scripts/operations/update-core-service.sh wiki
 - **Floating tag** (wiki `:2`, jellyfin/ollama/openwebui `:latest`): there is no
   version to edit — `update` **pulls the newer image and recreates**. This is the
   common case (e.g. Wiki.js 2.5.313 → 2.5.314 is just a pull + recreate).
-- **Explicit pin** (Immich `IMMICH_VERSION=v2.5.6` in `services.env`): bump the
+- **Explicit pin** (Immich `IMMICH_VERSION=v3.3.6` in `services.env`): bump the
   version in `services.env` **first**, then run `make update-core SERVICE=immich`
   to pull that tag and recreate. Reproducible; you control exactly which version.
 
