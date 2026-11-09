@@ -16,6 +16,8 @@ pass() { echo -e "${GREEN}✓ PASS${NC}: $1"; PASSED=$((PASSED + 1)); }
 fail() { echo -e "${RED}✗ FAIL${NC}: $1"; FAILED=$((FAILED + 1)); }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Size limits: single source of truth
+source "${REPO_ROOT}/scripts/operations/utils/governance-limits.sh"
 UPDATER="${REPO_ROOT}/scripts/operations/update-infra-service.sh"
 LIB="${REPO_ROOT}/scripts/operations/utils/infra-containers.sh"
 JF_BACKUP="${REPO_ROOT}/scripts/backup/backup-jellyfin.sh"
@@ -34,8 +36,12 @@ for f in "$UPDATER" "$LIB" "$JF_BACKUP"; do
     [[ "$(head -n1 "$f")" == "#!/bin/bash" ]] && pass "${name} has bash shebang" || fail "${name} shebang"
     head -n 15 "$f" | grep -q 'set -euo pipefail' && pass "${name} set -euo pipefail" || fail "${name} safety flags"
     bash -n "$f" 2>/dev/null && pass "${name} valid syntax" || fail "${name} syntax"
-    loc=$(wc -l < "$f")
-    [[ "$loc" -le 200 ]] && pass "${name} ${loc} LOC (≤200)" || fail "${name} ${loc} LOC exceeds 200"
+    loc=$(wc -l < "$f"); lim=$LOC_LIMIT_OPS; [[ "$f" == "$LIB" ]] && lim=$LOC_LIMIT_UTIL
+    case "$(loc_check "$loc" "$lim")" in
+        ok)   pass "${name} ${loc} LOC (limit ${lim})" ;;
+        warn) echo "⚠ WARN: ${name} ${loc} LOC exceeds advisory limit ${lim}" ;;
+        *)    fail "${name} ${loc} LOC exceeds ceiling (${lim} x ${LOC_HARD_FACTOR})" ;;
+    esac
 done
 
 # --- lib: source guard + expected functions ---

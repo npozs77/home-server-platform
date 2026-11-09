@@ -35,8 +35,9 @@ META_AUTOFILL="$SCRIPT_DIR/metadata_autofill.sh"
 ALL_SCRIPTS=("$ORCHESTRATOR" "$METADATA" "$DUPLICATE" "$YEAR_DIST" "$META_FIX" "$META_AUTOFILL")
 ALL_NAMES=("photo_audit.sh" "metadata_report.sh" "duplicate_scan.sh" "year_distribution.sh" "metadata_fix.sh" "metadata_autofill.sh")
 
-# LOC limit for orchestrator and modules
-LOC_LIMIT=250
+# LOC limit for orchestrator and modules (shared: scripts/operations/utils/governance-limits.sh)
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../scripts/operations/utils/governance-limits.sh"
+LOC_LIMIT=$LOC_LIMIT_OPS
 
 # --- Script Existence Tests ---
 

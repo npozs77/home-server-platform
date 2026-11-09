@@ -7,6 +7,9 @@
 
 set -euo pipefail
 
+# Size limits: single source of truth
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/operations/utils/governance-limits.sh"
+
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 TESTS_RUN=0; TESTS_PASSED=0; TESTS_FAILED=0; FAILED_MESSAGES=()
 
@@ -42,12 +45,12 @@ test_deployment_script_syntax() {
 }
 
 test_deployment_script_size() {
-    run_test "Deployment script LOC (target ~300)"
+    run_test "Deployment script LOC (target ${LOC_LIMIT_DEPLOY})"
     local line_count; line_count=$(wc -l < "$DEPLOY_SCRIPT")
-    if [[ $line_count -le 300 ]]; then
-        print_pass "Deployment script is $line_count LOC (limit: 300)"
+    if [[ $line_count -le $LOC_LIMIT_DEPLOY ]]; then
+        print_pass "Deployment script is $line_count LOC (limit: ${LOC_LIMIT_DEPLOY})"
     else
-        print_warn "Deployment script is $line_count LOC (exceeds indicative limit: 300)"
+        print_warn "Deployment script is $line_count LOC (exceeds indicative limit: ${LOC_LIMIT_DEPLOY})"
     fi
 }
 
@@ -213,12 +216,12 @@ test_validation_utils_syntax() {
 }
 
 test_validation_utils_size() {
-    run_test "Validation utils LOC (target ~200)"
+    run_test "Validation utils LOC (target ${LOC_LIMIT_UTIL})"
     local line_count; line_count=$(wc -l < "$UTILS_FILE")
-    if [[ $line_count -le 200 ]]; then
-        print_pass "Validation utils is $line_count LOC (limit: 200)"
+    if [[ $line_count -le $LOC_LIMIT_UTIL ]]; then
+        print_pass "Validation utils is $line_count LOC (limit: ${LOC_LIMIT_UTIL})"
     else
-        print_warn "Validation utils is $line_count LOC (exceeds indicative limit: 200)"
+        print_warn "Validation utils is $line_count LOC (exceeds indicative limit: ${LOC_LIMIT_UTIL})"
     fi
 }
 

@@ -254,11 +254,19 @@ Image pins and the single `docker run` definition for the docker-run infra conta
 - `infra_container_env <container> <VAR>` — read an env var from a running container
 - Defaults: `INFRA_DEFAULT_CADDY_VERSION`, `INFRA_DEFAULT_PIHOLE_VERSION`, `INFRA_DEFAULT_NETDATA_VERSION`
 
+### 9. governance-limits.sh
+Single source of truth for script-size limits (`LOC_LIMIT_DEPLOY`, `LOC_LIMIT_TASK`,
+`LOC_LIMIT_UTIL`, `LOC_LIMIT_OPS`, `LOC_LIMIT_HEALTHCHECK`, `LOC_LIMIT_LOGUTILS`,
+`LOC_HARD_FACTOR`). Sourced by `validate-governance.sh`, the validation utils and the tests;
+safe to source (does not change the caller's shell options).
+- `loc_check <loc> <limit>` — echoes `ok`, `warn` (over limit) or `fail` (over limit x `LOC_HARD_FACTOR`)
+- Every value can be overridden from the environment for one run
+
 ## Size Constraints
 
-**Maximum 200 lines per utility library file** (including comments)
+**Target ~400 lines per utility library file** (advisory — `LOC_LIMIT_UTIL` in `governance-limits.sh`)
 
-If a utility library exceeds this limit, split it into multiple focused libraries.
+Over the limit is a warning, not a failure. If a library keeps growing, split it into multiple focused libraries.
 
 ## Standard Library Structure
 

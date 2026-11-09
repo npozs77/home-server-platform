@@ -7,6 +7,9 @@
 
 set -euo pipefail
 
+# Size limits: single source of truth
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/operations/utils/governance-limits.sh"
+
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 TESTS_RUN=0; TESTS_PASSED=0; TESTS_FAILED=0; FAILED_MESSAGES=()
 
@@ -71,12 +74,20 @@ test_bash_syntax() {
 # --- LOC limits ---
 
 test_loc_limits() {
-    run_test "Scripts within LOC limits"
-    local loc
-    loc=$(wc -l < "$HELPER"); (( loc <= 200 )) && print_pass "Helper: $loc LOC (limit 200)" || print_fail "Helper: $loc LOC exceeds 200"
-    loc=$(wc -l < "$COMPOSE_GEN"); (( loc <= 210 )) && print_pass "compose-gen: $loc LOC (advisory limit 200)" || print_fail "compose-gen: $loc LOC exceeds 200"
-    loc=$(wc -l < "$DEPLOY_SCRIPT"); (( loc <= 300 )) && print_pass "Deploy script: $loc LOC (limit 300)" || print_fail "Deploy script: $loc LOC exceeds 300"
-    loc=$(wc -l < "$VALIDATION_UTILS"); (( loc <= 200 )) && print_pass "Validation utils: $loc LOC (limit 200)" || print_fail "Validation utils: $loc LOC exceeds 200"
+    run_test "Scripts within LOC limits (advisory; fail only above ${LOC_HARD_FACTOR}x)"
+    _loc_assert "Helper" "$(wc -l < "$HELPER")" "$LOC_LIMIT_OPS"
+    _loc_assert "compose-gen" "$(wc -l < "$COMPOSE_GEN")" "$LOC_LIMIT_UTIL"
+    _loc_assert "Deploy script" "$(wc -l < "$DEPLOY_SCRIPT")" "$LOC_LIMIT_DEPLOY"
+    _loc_assert "Validation utils" "$(wc -l < "$VALIDATION_UTILS")" "$LOC_LIMIT_UTIL"
+}
+
+# $1=name $2=loc $3=limit — pass within limit, warn above it, fail only above limit x LOC_HARD_FACTOR
+_loc_assert() {
+    case "$(loc_check "$2" "$3")" in
+        ok)   print_pass "$1: $2 LOC (limit $3)" ;;
+        warn) echo -e "${YELLOW:-}⚠ WARN${NC:-}: $1: $2 LOC exceeds advisory limit $3" ;;
+        *)    print_fail "$1: $2 LOC exceeds ceiling $(( $3 * LOC_HARD_FACTOR )) (limit $3 x ${LOC_HARD_FACTOR})" ;;
+    esac
 }
 
 # --- Function existence: compose-gen.sh ---

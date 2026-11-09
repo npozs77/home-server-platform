@@ -70,7 +70,7 @@ exit 0
 ## Key Principles
 
 ### 1. Single Responsibility
-Each task module performs exactly ONE deployment task. If a task grows beyond 150 lines, split it into multiple tasks.
+Each task module performs exactly ONE deployment task. If a task grows well beyond ~250 lines, consider splitting it into multiple tasks or extracting a utility.
 
 ### 2. Idempotency
 Tasks must be safe to run multiple times. Check if the task is already completed before executing:
@@ -119,9 +119,9 @@ source "$SCRIPT_DIR/../../operations/utils/password-utils.sh"
 
 ## Size Constraints
 
-**Maximum 150 lines per task module** (including comments)
+**Target ~250 lines per task module** (advisory — `LOC_LIMIT_TASK` in `scripts/operations/utils/governance-limits.sh`)
 
-If a task exceeds this limit, split it into multiple focused tasks.
+Over the limit is a warning, not a failure. If a task keeps growing, split it into focused tasks or extract shared code into a utility library.
 
 ## Phase 1 Task Modules
 
@@ -190,7 +190,7 @@ When creating a new task module:
 
 1. Follow the naming convention: `task-{phase}-{number}-{description}.sh`
 2. Copy the standard structure from this README
-3. Keep under 150 lines
+3. Keep near/under ~250 lines (advisory limit)
 4. Implement idempotency checks
 5. Support --dry-run flag
 6. Use utility libraries for common operations

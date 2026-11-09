@@ -2,11 +2,14 @@
 # CI_SAFE=true
 # Property Test: Script LOC Governance (Property 15)
 # Purpose: For each Phase 5 script, count LOC and verify Warning (not failure)
-#          when exceeding indicative limit (300/150/200)
+#          when exceeding indicative limit (see governance-limits.sh)
 # Validates: Requirements 18.2
 # Usage: bash tests/test_phase5_property_loc_governance.sh
 
 set -euo pipefail
+
+# Size limits: single source of truth
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/operations/utils/governance-limits.sh"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -24,7 +27,7 @@ print_fail() { echo -e "${RED}✗ FAIL${NC}: $1"; TESTS_FAILED=$((TESTS_FAILED +
 
 # Property 15: Script LOC Governance
 # For any Phase 5 script, LOC exceeding the indicative limit raises Warning, not failure.
-# Limits: orchestration=300, task modules=150, utility libraries=200
+# Limits: see scripts/operations/utils/governance-limits.sh (LOC_LIMIT_DEPLOY / TASK / UTIL)
 check_loc() {
     local script_path="$1"
     local limit="$2"
@@ -55,17 +58,17 @@ echo "Property 15: Script LOC Governance"
 echo "========================================"
 echo ""
 echo "Indicative limits (Warning on exceed, not failure):"
-echo "  Orchestration scripts: 300 LOC"
-echo "  Task modules:          150 LOC"
-echo "  Utility libraries:     200 LOC"
+echo "  Orchestration scripts: ${LOC_LIMIT_DEPLOY} LOC"
+echo "  Task modules:          ${LOC_LIMIT_TASK} LOC"
+echo "  Utility libraries:     ${LOC_LIMIT_UTIL} LOC"
 echo ""
 
-# Orchestration script (limit: 300)
+# Orchestration script (limit: LOC_LIMIT_DEPLOY)
 echo "--- Orchestration Layer ---"
-check_loc "scripts/deploy/deploy-phase5-wiki-llm.sh" 300 "orchestration"
+check_loc "scripts/deploy/deploy-phase5-wiki-llm.sh" "$LOC_LIMIT_DEPLOY" "orchestration"
 echo ""
 
-# Task modules (limit: 150 each)
+# Task modules (limit: LOC_LIMIT_TASK each)
 echo "--- Task Module Layer ---"
 TASK_MODULES=(
     "01:create-wiki-directories"
@@ -86,13 +89,13 @@ TASK_MODULES=(
 for entry in "${TASK_MODULES[@]}"; do
     num="${entry%%:*}"
     name="${entry#*:}"
-    check_loc "scripts/deploy/tasks/task-ph5-${num}-${name}.sh" 150 "task module"
+    check_loc "scripts/deploy/tasks/task-ph5-${num}-${name}.sh" "$LOC_LIMIT_TASK" "task module"
 done
 echo ""
 
-# Utility libraries (limit: 200 each)
+# Utility libraries (limit: LOC_LIMIT_UTIL each)
 echo "--- Utility Library Layer ---"
-check_loc "scripts/operations/utils/validation-wiki-llm-utils.sh" 200 "utility library"
+check_loc "scripts/operations/utils/validation-wiki-llm-utils.sh" "$LOC_LIMIT_UTIL" "utility library"
 echo ""
 
 echo "========================================"

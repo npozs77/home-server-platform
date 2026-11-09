@@ -129,9 +129,11 @@ validate_secrets_not_tracked() {
 # Validate LOC governance for Phase 5 scripts (Warning not failure on exceed)
 # Returns 0 always — prints warnings for scripts exceeding advisory limits
 validate_loc_governance() {
-    local DEPLOY_LIMIT=300
-    local TASK_LIMIT=152
-    local UTIL_LIMIT=200
+    # shellcheck source=governance-limits.sh
+    source "$(dirname "${BASH_SOURCE[0]}")/governance-limits.sh"
+    local DEPLOY_LIMIT=$LOC_LIMIT_DEPLOY
+    local TASK_LIMIT=$LOC_LIMIT_TASK
+    local UTIL_LIMIT=$LOC_LIMIT_UTIL
     local warnings=0
 
     # Helper: count non-empty, non-comment lines

@@ -2,11 +2,14 @@
 # CI_SAFE=true
 # Property Test: Script LOC Governance (Property 10)
 # Purpose: For each Phase 4 script, count LOC and verify Warning (not failure)
-#          when exceeding indicative limit (300/150/200)
+#          when exceeding indicative limit (see governance-limits.sh)
 # Validates: Requirements 20.11, 20.12, 20.13, 20.14
 # Usage: bash tests/test_phase4_property_loc_governance.sh
 
 set -euo pipefail
+
+# Size limits: single source of truth
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/operations/utils/governance-limits.sh"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -24,7 +27,7 @@ print_fail() { echo -e "${RED}✗ FAIL${NC}: $1"; TESTS_FAILED=$((TESTS_FAILED +
 
 # Property 10: Script LOC Governance
 # For any Phase 4 script, LOC exceeding the indicative limit raises Warning, not failure.
-# Limits: orchestration=300, task modules=150, utility libraries=200
+# Limits: see scripts/operations/utils/governance-limits.sh (LOC_LIMIT_DEPLOY / TASK / UTIL)
 check_loc() {
     local script_path="$1"
     local limit="$2"
@@ -55,17 +58,17 @@ echo "Property 10: Script LOC Governance"
 echo "========================================"
 echo ""
 echo "Indicative limits (Warning on exceed, not failure):"
-echo "  Orchestration scripts: 300 LOC"
-echo "  Task modules:          150 LOC"
-echo "  Utility libraries:     200 LOC"
+echo "  Orchestration scripts: ${LOC_LIMIT_DEPLOY} LOC"
+echo "  Task modules:          ${LOC_LIMIT_TASK} LOC"
+echo "  Utility libraries:     ${LOC_LIMIT_UTIL} LOC"
 echo ""
 
-# Orchestration script (limit: 300)
+# Orchestration script (limit: LOC_LIMIT_DEPLOY)
 echo "--- Orchestration Layer ---"
-check_loc "scripts/deploy/deploy-phase4-photo-management.sh" 300 "orchestration"
+check_loc "scripts/deploy/deploy-phase4-photo-management.sh" "$LOC_LIMIT_DEPLOY" "orchestration"
 echo ""
 
-# Task modules (limit: 150 each)
+# Task modules (limit: LOC_LIMIT_TASK each)
 echo "--- Task Module Layer ---"
 declare -A TASK_MODULES=(
     ["01"]="create-immich-directories"
@@ -78,16 +81,16 @@ declare -A TASK_MODULES=(
     ["08"]="validate-phase4"
 )
 for i in "${!TASK_MODULES[@]}"; do
-    check_loc "scripts/deploy/tasks/task-ph4-${i}-${TASK_MODULES[$i]}.sh" 150 "task module"
+    check_loc "scripts/deploy/tasks/task-ph4-${i}-${TASK_MODULES[$i]}.sh" "$LOC_LIMIT_TASK" "task module"
 done
 echo ""
 
-# Utility libraries (limit: 200 each)
+# Utility libraries (limit: LOC_LIMIT_UTIL each)
 echo "--- Utility Library Layer ---"
 # Check for any Phase 4 specific utility (immich-utils.sh if created)
 if compgen -G "scripts/operations/utils/immich-*.sh" > /dev/null 2>&1; then
     for util in scripts/operations/utils/immich-*.sh; do
-        check_loc "$util" 200 "utility library"
+        check_loc "$util" "$LOC_LIMIT_UTIL" "utility library"
     done
 else
     echo -e "${YELLOW}ℹ${NC} No Phase 4 specific utility libraries yet — skipped"

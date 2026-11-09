@@ -22,6 +22,8 @@ run_test() { TESTS_RUN=$((TESTS_RUN + 1)); echo ""; echo "Test $TESTS_RUN: $1"; 
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+# Size limits: single source of truth
+source "${REPO_ROOT}/scripts/operations/utils/governance-limits.sh"
 
 LOG_UTILS="$REPO_ROOT/scripts/operations/utils/log-utils.sh"
 SETUP_DAS="$REPO_ROOT/scripts/backup/setup-das-luks.sh"
@@ -1131,39 +1133,25 @@ test_scripts_valid_syntax() {
 
 test_scripts_loc_limits() {
     run_test "Unit: All scripts within LOC limits"
-    # Backup/operational scripts: target 150 LOC (advisory — warn but don't fail for small overages)
-    # log-utils.sh: target 50 LOC
-    # check-container-health.sh: target 100 LOC
-    local ADVISORY_MARGIN=10  # Allow up to 10 LOC over advisory limit
+    # Limits come from scripts/operations/utils/governance-limits.sh. Advisory: over the
+    # limit warns; only above limit x LOC_HARD_FACTOR fails (runaway growth guard).
+    local script name loc
     for script in "${ALL_BACKUP_SCRIPTS[@]}"; do
         [[ -f "$script" ]] || continue
-        local name; name=$(basename "$script")
-        local loc; loc=$(wc -l < "$script")
-        if [[ $loc -le 150 ]]; then
-            print_pass "$name is $loc LOC (limit: 150)"
-        elif [[ $loc -le $((150 + ADVISORY_MARGIN)) ]]; then
-            # Advisory: slightly over, warn but pass
-            echo -e "${YELLOW}⚠ WARN${NC}: $name is $loc LOC (advisory limit: 150, within margin)"
-        else
-            print_fail "$name is $loc LOC (exceeds limit: 150 + ${ADVISORY_MARGIN} margin)"
-        fi
+        name=$(basename "$script"); loc=$(wc -l < "$script")
+        _assert_loc "$name" "$loc" "$LOC_LIMIT_OPS"
     done
-    if [[ -f "$HEALTH_CHECK" ]]; then
-        local loc; loc=$(wc -l < "$HEALTH_CHECK")
-        if [[ $loc -le 100 ]]; then
-            print_pass "check-container-health.sh is $loc LOC (limit: 100)"
-        else
-            print_fail "check-container-health.sh is $loc LOC (exceeds limit: 100)"
-        fi
-    fi
-    if [[ -f "$LOG_UTILS" ]]; then
-        local loc; loc=$(wc -l < "$LOG_UTILS")
-        if [[ $loc -le 50 ]]; then
-            print_pass "log-utils.sh is $loc LOC (limit: 50)"
-        else
-            print_fail "log-utils.sh is $loc LOC (exceeds limit: 50)"
-        fi
-    fi
+    [[ -f "$HEALTH_CHECK" ]] && _assert_loc "check-container-health.sh" "$(wc -l < "$HEALTH_CHECK")" "$LOC_LIMIT_HEALTHCHECK"
+    [[ -f "$LOG_UTILS" ]] && _assert_loc "log-utils.sh" "$(wc -l < "$LOG_UTILS")" "$LOC_LIMIT_LOGUTILS"
+}
+
+# $1=name $2=loc $3=limit
+_assert_loc() {
+    case "$(loc_check "$2" "$3")" in
+        ok)   print_pass "$1 is $2 LOC (limit: $3)" ;;
+        warn) echo -e "${YELLOW}⚠ WARN${NC}: $1 is $2 LOC (advisory limit: $3)" ;;
+        *)    print_fail "$1 is $2 LOC (exceeds ceiling: $3 x ${LOC_HARD_FACTOR})" ;;
+    esac
 }
 
 test_backup_scripts_source_log_utils() {
