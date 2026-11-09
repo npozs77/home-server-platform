@@ -73,8 +73,10 @@ cannot be rolled back without restoring a full backup**. Before running
 
 1. **Backup is automatic** — `backup-jellyfin.sh` stops Jellyfin briefly (SQLite is not safe
    to copy while running), snapshots `/mnt/data/services/jellyfin/config` to
-   `/mnt/backup/jellyfin/config-<timestamp>/`, restarts it, and keeps the 2 newest
-   snapshots. Run it by hand first if you want to verify: `sudo bash scripts/backup/backup-jellyfin.sh`.
+   `/mnt/backup/jellyfin/config-<timestamp>/`, and restarts it. It also runs nightly from
+   `backup-all.sh` (unchanged files are hard-linked; the newest 7 snapshots are kept, set
+   `JELLYFIN_BACKUP_KEEP` in `services.env` to change). Run it by hand first if you want to
+   verify: `sudo bash scripts/backup/backup-jellyfin.sh`.
 2. **Remove non-built-in plugins** (Dashboard → Plugins) — re-add them afterwards.
 3. After the update, **run a full library scan**: auto-resolved alternate versions are
    removed during migration and re-created by the scan (the first scan is slow; some titles

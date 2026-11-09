@@ -437,7 +437,7 @@ External DAS (Direct Attached Storage) with ~900GB LUKS-encrypted partition used
 │   ├── wiki-content/                  # rsync mirror of wiki disk storage
 │   └── openwebui-data/               # rsync mirror of Open WebUI data (chat history, RAG)
 └── jellyfin/                         # Jellyfin config snapshots (root:root, 755)
-    └── config-YYYYMMDD_HHMMSS/       # Consistent copy of /mnt/data/services/jellyfin/config (newest 2 kept)
+    └── config-YYYYMMDD_HHMMSS/       # Consistent copy of /mnt/data/services/jellyfin/config (nightly; newest 7 kept, hard-linked)
 ```
 
 ### Ownership and Permissions
@@ -454,7 +454,7 @@ External DAS (Direct Attached Storage) with ~900GB LUKS-encrypted partition used
 | `configs/system/` | System config files (fstab, crypttab, sshd, msmtp, logrotate, LUKS headers) | `backup-configs.sh` | File copy |
 | `immich/` | Immich database dumps + photo/upload mirrors | `backup-immich.sh` | `pg_dump` + `rsync -a --delete` |
 | `wiki/` | Wiki.js database dumps + disk storage + Open WebUI data mirrors | `backup-wiki-llm.sh` | `pg_dump` + `rsync -a --delete` |
-| `jellyfin/` | Jellyfin config/database snapshots (restore point before upgrades; not part of the nightly `backup-all.sh`) | `backup-jellyfin.sh` (run by `make update-core SERVICE=jellyfin`) | Container stopped briefly, `rsync -a`, restarted |
+| `jellyfin/` | Jellyfin config/database snapshots (users, libraries, watch history, metadata). Media is not copied. | `backup-jellyfin.sh` (nightly via `backup-all.sh`; also before `make update-core SERVICE=jellyfin`) | Container stopped briefly, `rsync -a --link-dest`, restarted |
 
 ### Manual Mount/Unmount
 

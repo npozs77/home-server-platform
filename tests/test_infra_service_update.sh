@@ -141,6 +141,46 @@ grep -q 'mountpoint -q' "$JF_BACKUP" && pass "backup-jellyfin checks the backup 
 out=$(bash "$JF_BACKUP" --dry-run 2>&1); rc=$?
 [[ $rc -eq 3 || $rc -eq 2 || $rc -eq 0 ]] && pass "backup-jellyfin --dry-run exits cleanly without a server (rc=${rc})" || fail "backup-jellyfin dry-run rc=${rc}: $out"
 
+# --- backup-jellyfin.sh: behaviour with a fake docker/mountpoint and temp dirs ---
+FB="${TMP}/fakebin"; mkdir -p "$FB" "${TMP}/cfg" "${TMP}/bak"
+printf '#!/bin/bash\necho "docker $*" >> "%s/docker.log"\n[[ "$1" == "inspect" ]] && echo true\nexit 0\n' "$TMP" > "$FB/docker"
+printf '#!/bin/bash\nexit 0\n' > "$FB/mountpoint"
+chmod +x "$FB/docker" "$FB/mountpoint"
+echo "library-v1" > "${TMP}/cfg/library.db"; echo "stable" > "${TMP}/cfg/stable.xml"
+jf_run() { PATH="$FB:$PATH" JELLYFIN_CONFIG_DIR="${TMP}/cfg" BACKUP_MOUNT="${TMP}/bak" JELLYFIN_BACKUP_KEEP=2 bash "$JF_BACKUP" 2>&1; }
+
+: > "${TMP}/docker.log"
+out=$(jf_run); rc=$?
+[[ $rc -eq 0 ]] && pass "backup-jellyfin run 1 succeeds" || fail "run 1 rc=${rc}: $out"
+snap1=$(find "${TMP}/bak/jellyfin" -maxdepth 1 -type d -name 'config-*' | sort | head -1)
+[[ -f "${snap1}/library.db" ]] && pass "snapshot contains the config files" || fail "snapshot missing files"
+stop_l=$(grep -n 'docker stop jellyfin' "${TMP}/docker.log" | head -1 | cut -d: -f1)
+start_l=$(grep -n 'docker start jellyfin' "${TMP}/docker.log" | head -1 | cut -d: -f1)
+[[ -n "$stop_l" && -n "$start_l" && "$stop_l" -lt "$start_l" ]] && pass "jellyfin is stopped, then restarted" || fail "stop/start order: $(cat "${TMP}/docker.log")"
+
+sleep 1; echo "library-v2" > "${TMP}/cfg/library.db"; jf_run >/dev/null
+snap2=$(find "${TMP}/bak/jellyfin" -maxdepth 1 -type d -name 'config-*' | sort | tail -1)
+[[ "$snap1" != "$snap2" ]] && pass "second run creates a new dated snapshot" || fail "no second snapshot"
+[[ "$(cat "${snap1}/library.db")" == "library-v1" && "$(cat "${snap2}/library.db")" == "library-v2" ]] \
+    && pass "snapshots keep their own version of a changed file" || fail "snapshot content wrong"
+i1=$(ls -i "${snap1}/stable.xml" | awk '{print $1}'); i2=$(ls -i "${snap2}/stable.xml" | awk '{print $1}')
+[[ "$i1" == "$i2" ]] && pass "unchanged files are hard-linked between snapshots" || fail "no hard link (inodes $i1 vs $i2)"
+
+sleep 1; jf_run >/dev/null
+n=$(find "${TMP}/bak/jellyfin" -maxdepth 1 -type d -name 'config-*' | wc -l | tr -d ' ')
+[[ "$n" -eq 2 ]] && pass "retention prunes to JELLYFIN_BACKUP_KEEP (2)" || fail "retention kept ${n} snapshots"
+[[ ! -d "$snap1" ]] && pass "oldest snapshot was the one pruned" || fail "wrong snapshot pruned"
+
+# rsync failure: no partial snapshot left behind and jellyfin is still restarted
+printf '#!/bin/bash\nexit 23\n' > "$FB/rsync"; chmod +x "$FB/rsync"
+: > "${TMP}/docker.log"; before=$(find "${TMP}/bak/jellyfin" -maxdepth 1 -type d -name 'config-*' | wc -l | tr -d ' ')
+sleep 1; out=$(jf_run); rc=$?
+after=$(find "${TMP}/bak/jellyfin" -maxdepth 1 -type d -name 'config-*' | wc -l | tr -d ' ')
+[[ $rc -eq 1 ]] && pass "rsync failure → exit 1" || fail "rsync failure rc=${rc}"
+[[ "$before" -eq "$after" ]] && pass "failed run leaves no partial snapshot" || fail "partial snapshot kept (${before}→${after})"
+grep -q 'docker start jellyfin' "${TMP}/docker.log" && pass "jellyfin restarted even though the copy failed" || fail "jellyfin left stopped after failure"
+rm -f "$FB/rsync"
+
 # --- Makefile target ---
 grep -q '^update-infra:' "${REPO_ROOT}/Makefile" && pass "Makefile has update-infra target" || fail "Makefile missing update-infra"
 

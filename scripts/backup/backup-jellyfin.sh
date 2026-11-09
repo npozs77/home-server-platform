@@ -1,11 +1,15 @@
 #!/bin/bash
 # Jellyfin Backup Script — consistent snapshot of the Jellyfin config/database
-# Purpose: Restore point before a Jellyfin upgrade (12.x database migrations are
-#          one-way) and a general config backup. Media itself is not copied.
+# Purpose: Nightly config/database backup (run by backup-all.sh) and the restore
+#          point before a Jellyfin upgrade (12.x database migrations are one-way).
+#          Media itself is not copied (it lives on the data disk, see docs/05-storage.md).
 # Usage: backup-jellyfin.sh [--dry-run]
 # Method: Jellyfin keeps SQLite databases, which are not safe to copy while it is
-#         running, so the container is stopped for the copy and ALWAYS restarted.
-#         Keeps the 2 newest snapshots under ${BACKUP_MOUNT}/jellyfin/.
+#         running, so a running container is stopped for the copy and ALWAYS
+#         restarted (a container that was already stopped is left stopped).
+#         Snapshots are dated dirs under ${BACKUP_MOUNT}/jellyfin/; unchanged files are
+#         hard-linked to the previous snapshot, so each extra snapshot costs only the
+#         changes. Keeps JELLYFIN_BACKUP_KEEP snapshots (default 7).
 # Exit Codes: 0=success, 1=backup failure, 2=mount unavailable, 3=prerequisites not met
 
 set -euo pipefail
@@ -28,9 +32,9 @@ source "${UTILS_DIR}/log-utils.sh"
 
 BACKUP_MOUNT="${BACKUP_MOUNT:-/mnt/backup}"
 BACKUP_DEST="${BACKUP_MOUNT}/jellyfin"
-CONFIG_DIR="/mnt/data/services/jellyfin/config"
+CONFIG_DIR="${JELLYFIN_CONFIG_DIR:-/mnt/data/services/jellyfin/config}"
 CONTAINER="jellyfin"
-KEEP_SNAPSHOTS=2
+KEEP_SNAPSHOTS="${JELLYFIN_BACKUP_KEEP:-7}"
 
 if [[ ! -d "$CONFIG_DIR" ]]; then
     log_msg "ERROR" "$SCRIPT_NAME" "Jellyfin config directory not found: ${CONFIG_DIR}"
@@ -57,8 +61,9 @@ trap restart_if_needed EXIT   # Jellyfin must come back even if the copy fails
 mkdir -p "$BACKUP_DEST"
 $WAS_RUNNING && { log_msg "INFO" "$SCRIPT_NAME" "Stopping ${CONTAINER} for a consistent copy..."; docker stop "$CONTAINER" >/dev/null; }
 
-log_msg "INFO" "$SCRIPT_NAME" "Copying ${CONFIG_DIR} → ${SNAPSHOT}"
-if ! rsync -a "$CONFIG_DIR/" "${SNAPSHOT}/"; then
+PREV_SNAPSHOT="$(find "$BACKUP_DEST" -maxdepth 1 -type d -name 'config-*' | sort -r | head -n1)"
+log_msg "INFO" "$SCRIPT_NAME" "Copying ${CONFIG_DIR} → ${SNAPSHOT}${PREV_SNAPSHOT:+ (hard-linking unchanged files to ${PREV_SNAPSHOT##*/})}"
+if ! rsync -a ${PREV_SNAPSHOT:+--link-dest="$PREV_SNAPSHOT"} "$CONFIG_DIR/" "${SNAPSHOT}/"; then
     rm -rf "$SNAPSHOT"
     log_msg "ERROR" "$SCRIPT_NAME" "rsync failed for ${CONFIG_DIR}"
     send_alert_email "[HOMESERVER] Backup FAILED - $(date '+%Y-%m-%d')" \
