@@ -68,3 +68,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+# Local scratch notes (not tracked)
+.claude/notes/
