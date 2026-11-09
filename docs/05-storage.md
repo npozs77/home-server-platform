@@ -4,7 +4,7 @@
 
 Data storage organization across two LUKS-encrypted partitions:
 - `/mnt/data/` — Primary data partition (NVMe, `/dev/nvme0n1p3`). User data, media, service data, and the Docker data-root (`docker/`).
-- `/mnt/backup/` — DAS backup partition (`/dev/sdb2`, ~900GB). Backup destination for configs, Immich, and Wiki.js data.
+- `/mnt/backup/` — DAS backup partition (`/dev/sdb2`, ~900GB). Backup destination for configs, Immich, Wiki.js data, and Jellyfin config snapshots.
 
 ## Directory Structure
 
@@ -432,10 +432,12 @@ External DAS (Direct Attached Storage) with ~900GB LUKS-encrypted partition used
 │   ├── upload/                       # rsync mirror of Immich uploads
 │   ├── media-photos/                 # rsync mirror of media photos
 │   └── family-photos/               # rsync mirror of family photos
-└── wiki/                             # Wiki.js + LLM backup (root:root, 755)
-    ├── wiki-db-YYYYMMDD_HHMMSS.sql   # Timestamped DB dumps (30-day retention)
-    ├── wiki-content/                  # rsync mirror of wiki disk storage
-    └── openwebui-data/               # rsync mirror of Open WebUI data (chat history, RAG)
+├── wiki/                             # Wiki.js + LLM backup (root:root, 755)
+│   ├── wiki-db-YYYYMMDD_HHMMSS.sql   # Timestamped DB dumps (30-day retention)
+│   ├── wiki-content/                  # rsync mirror of wiki disk storage
+│   └── openwebui-data/               # rsync mirror of Open WebUI data (chat history, RAG)
+└── jellyfin/                         # Jellyfin config snapshots (root:root, 755)
+    └── config-YYYYMMDD_HHMMSS/       # Consistent copy of /mnt/data/services/jellyfin/config (newest 2 kept)
 ```
 
 ### Ownership and Permissions
@@ -452,6 +454,7 @@ External DAS (Direct Attached Storage) with ~900GB LUKS-encrypted partition used
 | `configs/system/` | System config files (fstab, crypttab, sshd, msmtp, logrotate, LUKS headers) | `backup-configs.sh` | File copy |
 | `immich/` | Immich database dumps + photo/upload mirrors | `backup-immich.sh` | `pg_dump` + `rsync -a --delete` |
 | `wiki/` | Wiki.js database dumps + disk storage + Open WebUI data mirrors | `backup-wiki-llm.sh` | `pg_dump` + `rsync -a --delete` |
+| `jellyfin/` | Jellyfin config/database snapshots (restore point before upgrades; not part of the nightly `backup-all.sh`) | `backup-jellyfin.sh` (run by `make update-core SERVICE=jellyfin`) | Container stopped briefly, `rsync -a`, restarted |
 
 ### Manual Mount/Unmount
 

@@ -10,11 +10,12 @@ set -euo pipefail
 #
 # Scope: compose-based core services only. Helper-managed services use
 # docker-service-helper.sh; docker-run infra (caddy/pihole/netdata) is a
-# different mechanism and is intentionally NOT handled here.
+# different mechanism — use update-infra-service.sh for those.
 #
 # Most core images float on a moving tag (wiki :2, jellyfin/ollama/openwebui
-# :latest), so "update" = pull the newer image + recreate. Immich is pinned via
-# IMMICH_VERSION in services.env — bump that first, then run this to apply.
+# :latest), so "update" = pull the newer image + recreate. Immich and Jellyfin are
+# pinned via IMMICH_VERSION / JELLYFIN_VERSION in services.env — bump that first,
+# then run this to apply.
 #
 # Exit Codes: 0=success, 1=update/validate failed, 2=bad args, 3=prereq not met
 
@@ -61,9 +62,9 @@ case "$SERVICE" in
         BACKUP_SCRIPT="${BACKUP_DIR}/backup-wiki-llm.sh" ;;   # captures openwebui data
     jellyfin)
         COMPOSE_NAME="jellyfin"; HEALTH_CONTAINERS="jellyfin"
-        BACKUP_SCRIPT="" ;;                                   # no DB / stateless config
+        BACKUP_SCRIPT="${BACKUP_DIR}/backup-jellyfin.sh" ;;   # config/DB — 12.x migrations are one-way
     caddy|pihole|netdata)
-        log_msg "ERROR" "$SCRIPT_NAME" "'${SERVICE}' is docker-run infra, not compose-managed — update it via its Phase 2 task, not this script"
+        log_msg "ERROR" "$SCRIPT_NAME" "'${SERVICE}' is docker-run infra, not compose-managed — use: update-infra-service.sh ${SERVICE} (make update-infra SERVICE=${SERVICE})"
         exit 2 ;;
     *)
         log_msg "ERROR" "$SCRIPT_NAME" "Unknown core service '${SERVICE}'. Known: wiki, immich, ollama, jellyfin"

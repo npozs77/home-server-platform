@@ -14,7 +14,7 @@
 # Environment Variables Required:
 #   PIHOLE_PASS_ITEM_ID, HOMESERVER_PASS_SHARE_ID, ADMIN_USER
 # Environment Variables Optional:
-#   None
+#   PIHOLE_VERSION (image pin; default from infra-containers.sh)
 
 set -euo pipefail
 # Root check
@@ -27,6 +27,7 @@ fi
 source /opt/homeserver/scripts/operations/utils/output-utils.sh
 source /opt/homeserver/scripts/operations/utils/env-utils.sh
 source /opt/homeserver/scripts/operations/utils/password-utils.sh
+source /opt/homeserver/scripts/operations/utils/infra-containers.sh
 
 # Parse parameters
 DRY_RUN=false
@@ -176,26 +177,9 @@ print_success "Password fetched successfully"
 
 # Deploy Pi-hole container with host networking
 print_header "Step 5: Deploy Pi-hole container"
-print_info "Deploying Pi-hole container with host networking and HEALTHCHECK..."
-docker run -d \
-    --name pihole \
-    --restart unless-stopped \
-    --network host \
-    -e TZ="America/New_York" \
-    -e WEBPASSWORD="$PIHOLE_PASSWORD" \
-    -e DNSMASQ_LISTENING="all" \
-    -e DNS1="8.8.8.8" \
-    -e DNS2="1.1.1.1" \
-    -e FTLCONF_webserver_api=1 \
-    -e FTLCONF_webserver_port=8888 \
-    -v /opt/homeserver/configs/pihole/etc-pihole:/etc/pihole \
-    -v /opt/homeserver/configs/pihole/etc-dnsmasq.d:/etc/dnsmasq.d \
-    --health-cmd "dig @127.0.0.1 google.com || exit 1" \
-    --health-interval 30s \
-    --health-timeout 10s \
-    --health-retries 3 \
-    --health-start-period 60s \
-    pihole/pihole:latest
+print_info "Deploying Pi-hole container ($(infra_image pihole)) with host networking and HEALTHCHECK..."
+# Image + run definition come from infra-containers.sh (pin: PIHOLE_VERSION in services.env)
+PIHOLE_WEBPASSWORD="$PIHOLE_PASSWORD" infra_run pihole
 
 print_success "Pi-hole container deployed"
 print_info "Waiting for Pi-hole to initialize (60 seconds)..."

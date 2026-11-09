@@ -245,6 +245,15 @@ validate_samba_container || exit 1
 validate_jellyfin_container || exit 1
 ```
 
+### 8. infra-containers.sh
+Image pins and the single `docker run` definition for the docker-run infra containers
+(caddy, pihole, netdata). Used by the Phase 2 deploy tasks and `update-infra-service.sh`.
+- `infra_image <svc> [version]` — full image ref (explicit pin in `services.env` → built-in default)
+- `infra_explicit_version <svc>` / `infra_pin_var <svc>` — the pinned version / its variable name
+- `infra_run <svc> [image]` — create the container (image id accepted, used for rollback)
+- `infra_container_env <container> <VAR>` — read an env var from a running container
+- Defaults: `INFRA_DEFAULT_CADDY_VERSION`, `INFRA_DEFAULT_PIHOLE_VERSION`, `INFRA_DEFAULT_NETDATA_VERSION`
+
 ## Size Constraints
 
 **Maximum 200 lines per utility library file** (including comments)

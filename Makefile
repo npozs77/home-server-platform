@@ -117,3 +117,8 @@ validate: ## Run server phase validation (all phases, or one with PHASE=N)
 update-core: ## Update a core service (SERVICE=wiki|immich|ollama|jellyfin; +ARGS="--dry-run")
 	@[ -n "$(SERVICE)" ] || { echo "Usage: make update-core SERVICE=wiki [ARGS=--dry-run]"; exit 2; }
 	$(call srun,sudo bash scripts/operations/update-core-service.sh $(SERVICE) $(ARGS))
+
+.PHONY: update-infra
+update-infra: ## Update a docker-run infra container (SERVICE=caddy|pihole|netdata; +ARGS="--dry-run"; pin in services.env)
+	@[ -n "$(SERVICE)" ] || { echo "Usage: make update-infra SERVICE=caddy [ARGS=--dry-run]"; exit 2; }
+	$(call srun,sudo bash scripts/operations/update-infra-service.sh $(SERVICE) $(ARGS))

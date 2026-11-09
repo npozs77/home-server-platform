@@ -392,7 +392,7 @@ Pi-hole web interface password: ********
    services:
      pihole:
        name: pihole
-       image: pihole/pihole:latest
+       image: pihole/pihole:2026.10.1   # pinned; mirrors PIHOLE_VERSION in services.env
        ports:
          - "53:53/tcp"
          - "53:53/udp"

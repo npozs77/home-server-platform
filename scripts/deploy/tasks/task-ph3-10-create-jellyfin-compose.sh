@@ -95,7 +95,7 @@ else
 
 services:
   jellyfin:
-    image: jellyfin/jellyfin:latest
+    image: jellyfin/jellyfin:\${JELLYFIN_VERSION:-12.4}
     container_name: jellyfin
     restart: unless-stopped
     ports:

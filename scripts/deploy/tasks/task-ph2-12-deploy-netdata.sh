@@ -13,7 +13,7 @@
 # Environment Variables Required:
 #   None
 # Environment Variables Optional:
-#   None
+#   NETDATA_VERSION (image pin; default from infra-containers.sh)
 
 set -euo pipefail
 # Root check
@@ -24,6 +24,7 @@ fi
 
 # Source utilities (absolute paths)
 source /opt/homeserver/scripts/operations/utils/output-utils.sh
+source /opt/homeserver/scripts/operations/utils/infra-containers.sh
 
 # Parse parameters
 DRY_RUN=false
@@ -55,19 +56,9 @@ if docker ps -a | grep -q netdata; then
 fi
 
 # Deploy Netdata container
-print_info "Deploying Netdata container..."
-docker run -d \
-    --name netdata \
-    --restart unless-stopped \
-    --network homeserver \
-    -p 19999:19999 \
-    --cap-add SYS_PTRACE \
-    --security-opt apparmor=unconfined \
-    -v /proc:/host/proc:ro \
-    -v /sys:/host/sys:ro \
-    -v /var/run/docker.sock:/var/run/docker.sock:ro \
-    -v /opt/homeserver/configs/netdata:/etc/netdata \
-    netdata/netdata:latest
+print_info "Deploying Netdata container ($(infra_image netdata))..."
+# Image + run definition come from infra-containers.sh (pin: NETDATA_VERSION in services.env)
+infra_run netdata
 
 print_success "Netdata container deployed"
 sleep 10
