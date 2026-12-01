@@ -187,6 +187,24 @@ after=$(find "${TMP}/bak/jellyfin" -maxdepth 1 -type d -name 'config-*' | wc -l 
 grep -q 'docker start jellyfin' "${TMP}/docker.log" && pass "jellyfin restarted even though the copy failed" || fail "jellyfin left stopped after failure"
 rm -f "$FB/rsync"
 
+# interrupted run: its leftover is not a snapshot and is cleared by the next run
+stale="${TMP}/bak/jellyfin/.partial-config-99999999_999999"; mkdir -p "$stale"
+sleep 1; out=$(jf_run); rc=$?
+n=$(find "${TMP}/bak/jellyfin" -maxdepth 1 -type d -name 'config-*' | wc -l | tr -d ' ')
+[[ $rc -eq 0 && "$n" -eq 2 && ! -d "$stale" ]] && pass "leftover partial copy is cleared and not counted" || fail "partial handling rc=${rc} snapshots=${n}"
+
+# restart failure: reported, not swallowed; the finished snapshot is kept
+printf '#!/bin/bash\n[[ "$1" == "inspect" ]] && echo true\n[[ "$1" == "start" ]] && exit 1\nexit 0\n' > "$FB/docker"
+sleep 1; out=$(jf_run); rc=$?
+[[ $rc -eq 1 ]] && pass "failed restart → exit 1" || fail "failed restart rc=${rc}"
+grep -q 'Failed to restart jellyfin' <<< "$out" && pass "failed restart is logged" || fail "failed restart not logged: $out"
+newest=$(find "${TMP}/bak/jellyfin" -maxdepth 1 -type d -name 'config-*' | sort | tail -1)
+[[ -f "${newest}/library.db" ]] && pass "snapshot is kept when only the restart fails" || fail "snapshot missing after restart failure"
+
+# --- Phase 3 deploy task resolves the pin ---
+grep -q -- '--env-file' "${TASKS}/task-ph3-11-deploy-jellyfin.sh" && ! grep -qE '^[[:space:]]*docker compose -f' "${TASKS}/task-ph3-11-deploy-jellyfin.sh" \
+    && pass "task-ph3-11 runs compose with the env files" || fail "task-ph3-11 ignores JELLYFIN_VERSION"
+
 # --- Makefile target ---
 grep -q '^update-infra:' "${REPO_ROOT}/Makefile" && pass "Makefile has update-infra target" || fail "Makefile missing update-infra"
 

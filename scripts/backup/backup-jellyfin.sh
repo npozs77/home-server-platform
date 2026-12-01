@@ -4,12 +4,10 @@
 #          point before a Jellyfin upgrade (12.x database migrations are one-way).
 #          Media itself is not copied (it lives on the data disk, see docs/05-storage.md).
 # Usage: backup-jellyfin.sh [--dry-run]
-# Method: Jellyfin keeps SQLite databases, which are not safe to copy while it is
-#         running, so a running container is stopped for the copy and ALWAYS
-#         restarted (a container that was already stopped is left stopped).
-#         Snapshots are dated dirs under ${BACKUP_MOUNT}/jellyfin/; unchanged files are
-#         hard-linked to the previous snapshot, so each extra snapshot costs only the
-#         changes. Keeps JELLYFIN_BACKUP_KEEP snapshots (default 7).
+# Method: stop (SQLite is not safe to copy live), copy to a .partial-* dir, rename
+#         when complete, ALWAYS restart (an already stopped container stays stopped;
+#         a failed restart alerts and exits 1). Snapshots under ${BACKUP_MOUNT}/jellyfin/
+#         hard-link unchanged files; newest JELLYFIN_BACKUP_KEEP (default 7) are kept.
 # Exit Codes: 0=success, 1=backup failure, 2=mount unavailable, 3=prerequisites not met
 
 set -euo pipefail
@@ -47,7 +45,9 @@ if ! mountpoint -q "$BACKUP_MOUNT"; then
     exit 2
 fi
 
-SNAPSHOT="${BACKUP_DEST}/config-$(date '+%Y%m%d_%H%M%S')"
+SNAPSHOT_NAME="config-$(date '+%Y%m%d_%H%M%S')"
+SNAPSHOT="${BACKUP_DEST}/${SNAPSHOT_NAME}"
+PARTIAL="${BACKUP_DEST}/.partial-${SNAPSHOT_NAME}"
 if $DRY_RUN; then
     log_msg "INFO" "$SCRIPT_NAME" "dry-run: would stop ${CONTAINER}, rsync ${CONFIG_DIR} → ${SNAPSHOT}, restart ${CONTAINER}, keep ${KEEP_SNAPSHOTS} snapshots"
     exit 0
@@ -55,28 +55,40 @@ fi
 
 WAS_RUNNING=false
 docker inspect --format='{{.State.Running}}' "$CONTAINER" 2>/dev/null | grep -q true && WAS_RUNNING=true
-restart_if_needed() { $WAS_RUNNING && docker start "$CONTAINER" >/dev/null 2>&1 || true; }
+restart_if_needed() {
+    $WAS_RUNNING || return 0
+    docker start "$CONTAINER" >/dev/null && return 0
+    log_msg "ERROR" "$SCRIPT_NAME" "Failed to restart ${CONTAINER} — start it manually: docker start ${CONTAINER}"
+    send_alert_email "[HOMESERVER] ${CONTAINER} NOT restarted after backup - $(date '+%Y-%m-%d')" \
+        "Hostname: $(hostname)\nTimestamp: $(date '+%Y-%m-%d %H:%M:%S')\nComponent: ${SCRIPT_NAME}\n\nRun: docker start ${CONTAINER}"
+    return 1
+}
 trap restart_if_needed EXIT   # Jellyfin must come back even if the copy fails
 
 mkdir -p "$BACKUP_DEST"
+rm -rf "${BACKUP_DEST}"/.partial-config-*   # leftovers of interrupted runs
 $WAS_RUNNING && { log_msg "INFO" "$SCRIPT_NAME" "Stopping ${CONTAINER} for a consistent copy..."; docker stop "$CONTAINER" >/dev/null; }
 
 PREV_SNAPSHOT="$(find "$BACKUP_DEST" -maxdepth 1 -type d -name 'config-*' | sort -r | head -n1)"
 log_msg "INFO" "$SCRIPT_NAME" "Copying ${CONFIG_DIR} → ${SNAPSHOT}${PREV_SNAPSHOT:+ (hard-linking unchanged files to ${PREV_SNAPSHOT##*/})}"
-if ! rsync -a ${PREV_SNAPSHOT:+--link-dest="$PREV_SNAPSHOT"} "$CONFIG_DIR/" "${SNAPSHOT}/"; then
-    rm -rf "$SNAPSHOT"
+if ! rsync -a ${PREV_SNAPSHOT:+--link-dest="$PREV_SNAPSHOT"} "$CONFIG_DIR/" "${PARTIAL}/"; then
+    rm -rf "$PARTIAL"
     log_msg "ERROR" "$SCRIPT_NAME" "rsync failed for ${CONFIG_DIR}"
     send_alert_email "[HOMESERVER] Backup FAILED - $(date '+%Y-%m-%d')" \
         "Hostname: $(hostname)\nTimestamp: $(date '+%Y-%m-%d %H:%M:%S')\nComponent: ${SCRIPT_NAME}\n\nError: rsync failed for ${CONFIG_DIR}"
     exit 1
 fi
 
-restart_if_needed; trap - EXIT
-log_msg "INFO" "$SCRIPT_NAME" "Snapshot complete: $(du -sh "$SNAPSHOT" | cut -f1) — ${CONTAINER} restarted"
+mv "$PARTIAL" "$SNAPSHOT"
+
+trap - EXIT
+RESTART_RC=0
+restart_if_needed || RESTART_RC=1
+log_msg "INFO" "$SCRIPT_NAME" "Snapshot complete: $(du -sh "$SNAPSHOT" | cut -f1)"
 
 # Prune: keep only the newest KEEP_SNAPSHOTS
 find "$BACKUP_DEST" -maxdepth 1 -type d -name 'config-*' | sort -r | tail -n +$((KEEP_SNAPSHOTS + 1)) | while read -r old; do
     log_msg "INFO" "$SCRIPT_NAME" "Pruning old snapshot ${old}"
     rm -rf "$old"
 done
-exit 0
+exit "$RESTART_RC"
