@@ -289,7 +289,7 @@ docker ps | grep immich
 
 2. **Update version** in services.env:
    ```bash
-   # Edit IMMICH_VERSION (e.g., v2.5.6 → v2.6.0)
+   # Edit IMMICH_VERSION (e.g., v3.3.6 → v3.4.0)
    nano /opt/homeserver/configs/services.env
    ```
 

@@ -7,6 +7,9 @@
 
 set -euo pipefail
 
+# Size limits: single source of truth
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/operations/utils/governance-limits.sh"
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -148,7 +151,7 @@ test_deployment_task_functions() {
     done
     
     # Check task modules exist
-    if ls scripts/deploy/tasks/task-ph2-*.sh 2>/dev/null | grep -q .; then
+    if compgen -G "scripts/deploy/tasks/task-ph2-*.sh" >/dev/null; then
         print_pass "Phase 2 task modules exist"
     else
         print_fail "Phase 2 task modules missing"
@@ -399,8 +402,8 @@ test_property_phase2_validations() {
     run_test "Property: Phase 2 has validation checks"
     
     # Count validation functions in utility
-    local count=$(grep -c "^validate_.*() {" scripts/operations/utils/validation-infrastructure-utils.sh 2>/dev/null || echo 0)
-    
+    local count
+    count=$(grep -c "^validate_.*() {" scripts/operations/utils/validation-infrastructure-utils.sh 2>/dev/null || echo 0)
     if [[ $count -ge 5 ]]; then
         print_pass "Phase 2 has $count validation functions"
         return 0
@@ -412,28 +415,30 @@ test_property_phase2_validations() {
 
 # LOC Governance: Deployment script (warning on exceed, not failure)
 test_deployment_script_loc() {
-    run_test "Deployment script LOC governance (indicative limit: 300)"
+    run_test "Deployment script LOC governance (indicative limit: ${LOC_LIMIT_DEPLOY})"
     
-    local line_count=$(wc -l < scripts/deploy/deploy-phase2-infrastructure.sh)
+    local line_count
     
-    if [[ $line_count -le 300 ]]; then
-        print_pass "deploy-phase2-infrastructure.sh: $line_count LOC (limit: 300)"
+    line_count=$(wc -l < scripts/deploy/deploy-phase2-infrastructure.sh)
+    if [[ $line_count -le ${LOC_LIMIT_DEPLOY} ]]; then
+        print_pass "deploy-phase2-infrastructure.sh: $line_count LOC (limit: ${LOC_LIMIT_DEPLOY})"
     else
-        print_warn "deploy-phase2-infrastructure.sh: $line_count LOC (exceeds indicative limit: 300)"
+        print_warn "deploy-phase2-infrastructure.sh: $line_count LOC (exceeds indicative limit: ${LOC_LIMIT_DEPLOY})"
     fi
 }
 
 # LOC Governance: Task modules (warning on exceed, not failure)
 test_task_modules_loc() {
-    run_test "Task modules LOC governance (indicative limit: 150)"
+    run_test "Task modules LOC governance (indicative limit: ${LOC_LIMIT_TASK})"
     
     for module in scripts/deploy/tasks/task-ph2-*.sh; do
         if [[ -f "$module" ]]; then
-            local line_count=$(wc -l < "$module")
-            if [[ $line_count -le 150 ]]; then
-                print_pass "$(basename $module): $line_count LOC (limit: 150)"
+            local line_count
+            line_count=$(wc -l < "$module")
+            if [[ $line_count -le ${LOC_LIMIT_TASK} ]]; then
+                print_pass "$(basename $module): $line_count LOC (limit: ${LOC_LIMIT_TASK})"
             else
-                print_warn "$(basename $module): $line_count LOC (exceeds indicative limit: 150)"
+                print_warn "$(basename $module): $line_count LOC (exceeds indicative limit: ${LOC_LIMIT_TASK})"
             fi
         fi
     done
@@ -441,14 +446,15 @@ test_task_modules_loc() {
 
 # LOC Governance: Utility libraries (warning on exceed, not failure)
 test_utility_libraries_loc() {
-    run_test "Utility libraries LOC governance (indicative limit: 200)"
+    run_test "Utility libraries LOC governance (indicative limit: ${LOC_LIMIT_UTIL})"
     
     if [[ -f "scripts/operations/utils/validation-infrastructure-utils.sh" ]]; then
-        local line_count=$(wc -l < scripts/operations/utils/validation-infrastructure-utils.sh)
-        if [[ $line_count -le 200 ]]; then
-            print_pass "validation-infrastructure-utils.sh: $line_count LOC (limit: 200)"
+        local line_count
+        line_count=$(wc -l < scripts/operations/utils/validation-infrastructure-utils.sh)
+        if [[ $line_count -le ${LOC_LIMIT_UTIL} ]]; then
+            print_pass "validation-infrastructure-utils.sh: $line_count LOC (limit: ${LOC_LIMIT_UTIL})"
         else
-            print_warn "validation-infrastructure-utils.sh: $line_count LOC (exceeds indicative limit: 200)"
+            print_warn "validation-infrastructure-utils.sh: $line_count LOC (exceeds indicative limit: ${LOC_LIMIT_UTIL})"
         fi
     fi
 }

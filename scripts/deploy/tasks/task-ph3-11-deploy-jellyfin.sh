@@ -53,6 +53,14 @@ if ! docker network inspect homeserver &> /dev/null; then
     exit 3
 fi
 
+# Pass the env files so compose resolves JELLYFIN_VERSION from services.env;
+# without them it falls back to the template default (12.x upgrades are one-way).
+COMPOSE=(docker compose)
+for env_file in configs/foundation.env configs/services.env; do
+    [[ -f "$env_file" ]] && COMPOSE+=(--env-file "$env_file")
+done
+COMPOSE+=(-f configs/docker-compose/jellyfin.yml)
+
 # Check idempotency
 if docker ps -a --format '{{.Names}}' | grep -q '^jellyfin$'; then
     print_info "Jellyfin container already exists"
@@ -62,7 +70,7 @@ if docker ps -a --format '{{.Names}}' | grep -q '^jellyfin$'; then
         print_info "Jellyfin container is already running"
         if [[ "$DRY_RUN" == false ]]; then
             print_info "Restarting Jellyfin container to apply any configuration changes..."
-            docker compose -f configs/docker-compose/jellyfin.yml restart
+            "${COMPOSE[@]}" restart
             print_success "Jellyfin container restarted"
         fi
         exit 0
@@ -70,7 +78,7 @@ if docker ps -a --format '{{.Names}}' | grep -q '^jellyfin$'; then
         print_info "Jellyfin container exists but is not running"
         if [[ "$DRY_RUN" == false ]]; then
             print_info "Starting Jellyfin container..."
-            docker compose -f configs/docker-compose/jellyfin.yml start
+            "${COMPOSE[@]}" start
             print_success "Jellyfin container started"
         fi
         exit 0
@@ -85,7 +93,7 @@ else
     print_info "Deploying Jellyfin container..."
     
     # Deploy Jellyfin
-    docker compose -f configs/docker-compose/jellyfin.yml up -d
+    "${COMPOSE[@]}" up -d
     
     # Wait for container to be healthy (max 30 seconds)
     print_info "Waiting for Jellyfin container to start..."

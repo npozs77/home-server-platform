@@ -14,7 +14,7 @@
 # Environment Variables Required:
 #   ADMIN_EMAIL, INTERNAL_SUBDOMAIN, SERVER_IP
 # Environment Variables Optional:
-#   None
+#   CADDY_VERSION (image pin; default from infra-containers.sh)
 
 set -euo pipefail
 # Root check
@@ -26,6 +26,7 @@ fi
 # Source utilities (absolute paths)
 source /opt/homeserver/scripts/operations/utils/output-utils.sh
 source /opt/homeserver/scripts/operations/utils/env-utils.sh
+source /opt/homeserver/scripts/operations/utils/infra-containers.sh
 
 # Parse parameters
 DRY_RUN=false
@@ -114,24 +115,9 @@ if docker ps -a | grep -q caddy; then
 fi
 
 # Deploy Caddy container
-print_info "Deploying Caddy container..."
-docker run -d \
-    --name caddy \
-    --restart unless-stopped \
-    --network homeserver \
-    -p 80:80 \
-    -p 443:443 \
-    -v /opt/homeserver/configs/caddy/Caddyfile:/etc/caddy/Caddyfile:ro \
-    -v /opt/homeserver/configs/caddy/data:/data \
-    -v /opt/homeserver/configs/caddy/config:/config \
-    -v /var/log/caddy:/var/log/caddy \
-    -v /opt/homeserver/configs/caddy/pages:/srv/pages:ro \
-    --health-cmd "curl -f http://localhost:80 || exit 1" \
-    --health-interval 30s \
-    --health-timeout 10s \
-    --health-retries 3 \
-    --health-start-period 30s \
-    caddy:alpine
+print_info "Deploying Caddy container ($(infra_image caddy))..."
+# Image + run definition come from infra-containers.sh (pin: CADDY_VERSION in services.env)
+infra_run caddy
 
 print_success "Caddy container deployed"
 sleep 5

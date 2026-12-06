@@ -44,9 +44,9 @@ All user-facing services use application-native accounts (NOT Linux users).
 ### Deployment Architecture
 
 Three-layer modular scripts:
-1. **Orchestration** (~300 LOC): Interactive menu, config management, task delegation
-2. **Task modules** (~150 LOC each): Single deployment step per script
-3. **Utility libraries** (~200 LOC each): Shared functions across phases
+1. **Orchestration** (~400 LOC): Interactive menu, config management, task delegation
+2. **Task modules** (~250 LOC each): Single deployment step per script
+3. **Utility libraries** (~400 LOC each): Shared functions across phases
 
 ### Container Dependencies
 

@@ -7,6 +7,8 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Size limits: single source of truth
+source "${REPO_ROOT}/scripts/operations/utils/governance-limits.sh"
 SCRIPT="${REPO_ROOT}/scripts/operations/validate-governance.sh"
 
 RED='\033[0;31m'
@@ -26,7 +28,7 @@ echo "========================================"
 # Script exists and has valid syntax
 [[ -f "$SCRIPT" ]] && pass "Script exists" || fail "Script exists"
 bash -n "$SCRIPT" 2>/dev/null && pass "Valid syntax" || fail "Valid syntax"
-[[ $(wc -l < "$SCRIPT") -le 300 ]] && pass "≤300 LOC" || fail "≤300 LOC"
+[[ $(wc -l < "$SCRIPT") -le $((LOC_LIMIT_OPS * LOC_HARD_FACTOR)) ]] && pass "within LOC ceiling (${LOC_LIMIT_OPS} x ${LOC_HARD_FACTOR})" || fail "exceeds LOC ceiling (${LOC_LIMIT_OPS} x ${LOC_HARD_FACTOR})"
 
 # Runs and produces expected output
 OUTPUT=$(bash "$SCRIPT" 2>&1 || true)

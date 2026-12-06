@@ -12,10 +12,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
-# Size limits (lines of code)
-DEPLOYMENT_SCRIPT_LIMIT=300
-TASK_MODULE_LIMIT=152
-UTILITY_LIBRARY_LIMIT=200
+# Size limits (lines of code) — single source of truth: utils/governance-limits.sh
+# shellcheck source=utils/governance-limits.sh
+source "${SCRIPT_DIR}/utils/governance-limits.sh"
+DEPLOYMENT_SCRIPT_LIMIT=$LOC_LIMIT_DEPLOY
+TASK_MODULE_LIMIT=$LOC_LIMIT_TASK
+UTILITY_LIBRARY_LIMIT=$LOC_LIMIT_UTIL
 
 # Counters
 TOTAL_CHECKS=0

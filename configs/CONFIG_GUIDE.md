@@ -80,6 +80,19 @@ Service-specific configuration used by Phase 02+.
 | `SAMBA_WORKGROUP` | No | `WORKGROUP` | Samba workgroup name |
 | `SAMBA_SERVER_STRING` | No | `Home Media Server` | Samba server description |
 | `JELLYFIN_SERVER_NAME` | No | `Home Media Server` | Jellyfin server display name |
+| `JELLYFIN_VERSION` | No | `12.4` | Jellyfin image tag (pinned, no `v`). 12.x DB changes are one-way — see `docs/17-core-service-updates.md` |
+
+### Image Version Pins (Phase 2 infrastructure, Phase 4)
+
+Pinned image versions — never `latest`. Bump the value, then run `make update-infra SERVICE=<name>`
+(or `make update-core SERVICE=immich`). Details: `docs/17-core-service-updates.md`.
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `CADDY_VERSION` | No | `2.11.9-alpine` | Caddy image tag (default lives in `infra-containers.sh`) |
+| `PIHOLE_VERSION` | No | `2026.10.1` | Pi-hole image tag (calendar-versioned) |
+| `NETDATA_VERSION` | No | `v2.12.3` | Netdata image tag (with `v`) |
+| `IMMICH_VERSION` | Yes (Phase 4) | `v3.3.6` | Immich server/ML tag (`vN.N.N`) |
 
 ### DNS Configuration
 
@@ -224,6 +237,12 @@ STANDARD_USER="standard_user"
 SAMBA_WORKGROUP="WORKGROUP"
 SAMBA_SERVER_STRING="Home Media Server"
 JELLYFIN_SERVER_NAME="Home Media Server"
+JELLYFIN_VERSION="12.4"
+
+# Image pins (Phase 2 infrastructure)
+CADDY_VERSION="2.11.9-alpine"
+PIHOLE_VERSION="2026.10.1"
+NETDATA_VERSION="v2.12.3"
 ```
 
 ## Security Best Practices

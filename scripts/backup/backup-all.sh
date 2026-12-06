@@ -60,12 +60,10 @@ log_msg "INFO" "$SCRIPT_NAME" "Starting backup orchestrator${DRY_LABEL}"
 START_TIME=$(date +%s)
 
 # Create missing backup subdirectories
-mkdir -p "${BACKUP_MOUNT}/configs/homeserver" "${BACKUP_MOUNT}/configs/system"
-mkdir -p "${BACKUP_MOUNT}/immich" "${BACKUP_MOUNT}/wiki-llm"
+mkdir -p "${BACKUP_MOUNT}/configs/homeserver" "${BACKUP_MOUNT}/configs/system" "${BACKUP_MOUNT}/immich" "${BACKUP_MOUNT}/wiki-llm"
 
 # Job runner with failure isolation
-FAILURES=0
-JOB_RESULTS=()
+FAILURES=0; JOB_RESULTS=()
 
 run_job() {
     local script="$1"
@@ -86,6 +84,7 @@ run_job() {
 # Run backup jobs in order
 run_job "${BACKUP_DIR}/backup-configs.sh" "backup-configs"
 run_job "${BACKUP_DIR}/backup-immich.sh" "backup-immich"
+run_job "${BACKUP_DIR}/backup-jellyfin.sh" "backup-jellyfin"
 run_job "${BACKUP_DIR}/backup-wiki-llm.sh" "backup-wiki-llm"
 run_job "${BACKUP_DIR}/backup-helper-services.sh" "backup-helper-services"
 

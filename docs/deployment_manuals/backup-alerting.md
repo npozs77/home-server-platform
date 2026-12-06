@@ -92,10 +92,11 @@ ssh homeserver 'ls -la /root/luks-header-backup-*.img'       # Header backups
 scp scripts/backup/backup-configs.sh homeserver:/opt/homeserver/scripts/backup/
 scp scripts/backup/backup-immich.sh homeserver:/opt/homeserver/scripts/backup/
 scp scripts/backup/backup-wiki-llm.sh homeserver:/opt/homeserver/scripts/backup/
+scp scripts/backup/backup-jellyfin.sh homeserver:/opt/homeserver/scripts/backup/
 scp scripts/backup/backup-all.sh homeserver:/opt/homeserver/scripts/backup/
 
 # Verify syntax
-ssh homeserver 'for f in backup-configs.sh backup-immich.sh backup-wiki-llm.sh backup-all.sh; do bash -n /opt/homeserver/scripts/backup/$f && echo "$f: OK"; done'
+ssh homeserver 'for f in backup-configs.sh backup-immich.sh backup-wiki-llm.sh backup-jellyfin.sh backup-all.sh; do bash -n /opt/homeserver/scripts/backup/$f && echo "$f: OK"; done'
 
 # Dry-run orchestrator
 ssh homeserver 'sudo /opt/homeserver/scripts/backup/backup-all.sh --dry-run'

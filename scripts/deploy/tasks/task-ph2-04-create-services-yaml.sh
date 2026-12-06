@@ -56,12 +56,14 @@ else
     cat > /opt/homeserver/configs/services.yaml << 'EOFSERVICES'
 # Infrastructure Services Configuration
 # Single source of truth for all service definitions
+# Image tags here mirror the pins in services.env (CADDY_VERSION, PIHOLE_VERSION,
+# NETDATA_VERSION) / scripts/operations/utils/infra-containers.sh defaults
 
 services:
   # Internal DNS (Pi-hole)
   pihole:
     name: pihole
-    image: pihole/pihole:latest
+    image: pihole/pihole:2026.10.1
     network_mode: host
     volumes:
       - /opt/homeserver/configs/pihole/etc-pihole:/etc/pihole
@@ -81,7 +83,7 @@ services:
   # Reverse Proxy (Caddy)
   caddy:
     name: caddy
-    image: caddy:alpine
+    image: caddy:2.11.9-alpine
     ports:
       - "80:80"
       - "443:443"
@@ -114,7 +116,7 @@ services:
   # Monitoring (Netdata)
   netdata:
     name: netdata
-    image: netdata/netdata:latest
+    image: netdata/netdata:v2.12.3
     ports:
       - "19999:19999"
     cap_add:

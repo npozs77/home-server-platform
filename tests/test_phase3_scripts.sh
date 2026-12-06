@@ -7,6 +7,9 @@
 
 set -euo pipefail
 
+# Size limits: single source of truth
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/operations/utils/governance-limits.sh"
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -65,8 +68,9 @@ test_deployment_script_exists() {
 test_deployment_script_shebang() {
     run_test "Deployment script has proper shebang"
     
-    local first_line=$(head -n 1 scripts/deploy/deploy-phase3-core-services.sh)
+    local first_line
     
+    first_line=$(head -n 1 scripts/deploy/deploy-phase3-core-services.sh)
     if [[ "$first_line" == "#!/bin/bash" ]]; then
         print_pass "Shebang is correct (#!/bin/bash)"
     else
@@ -89,14 +93,15 @@ test_deployment_script_safety_flags() {
 
 # Test deployment script size (warning on exceed, not failure)
 test_deployment_script_size() {
-    run_test "Deployment script LOC governance (indicative limit: 300)"
+    run_test "Deployment script LOC governance (indicative limit: ${LOC_LIMIT_DEPLOY})"
     
-    local line_count=$(wc -l < scripts/deploy/deploy-phase3-core-services.sh)
+    local line_count
     
-    if [[ $line_count -le 300 ]]; then
-        print_pass "Deployment script is $line_count LOC (limit: 300)"
+    line_count=$(wc -l < scripts/deploy/deploy-phase3-core-services.sh)
+    if [[ $line_count -le ${LOC_LIMIT_DEPLOY} ]]; then
+        print_pass "Deployment script is $line_count LOC (limit: ${LOC_LIMIT_DEPLOY})"
     else
-        print_warn "Deployment script is $line_count LOC (exceeds indicative limit: 300)"
+        print_warn "Deployment script is $line_count LOC (exceeds indicative limit: ${LOC_LIMIT_DEPLOY})"
     fi
 }
 
@@ -466,7 +471,8 @@ test_task_modules_shebang() {
     
     for module in "${task_modules[@]}"; do
         if [[ -f "$module" ]]; then
-            local first_line=$(head -n 1 "$module")
+            local first_line
+            first_line=$(head -n 1 "$module")
             if [[ "$first_line" == "#!/bin/bash" ]]; then
                 print_pass "$(basename $module) has correct shebang"
             else
@@ -566,7 +572,7 @@ test_task_modules_syntax() {
 
 # Test task modules are under size limit (warning on exceed, not failure)
 test_task_modules_size() {
-    run_test "Task modules LOC governance (indicative limit: 150)"
+    run_test "Task modules LOC governance (indicative limit: ${LOC_LIMIT_TASK})"
     
     local task_modules=(
         "scripts/deploy/tasks/task-ph3-01-create-media-dirs.sh"
@@ -586,11 +592,12 @@ test_task_modules_size() {
     
     for module in "${task_modules[@]}"; do
         if [[ -f "$module" ]]; then
-            local line_count=$(wc -l < "$module")
-            if [[ $line_count -le 150 ]]; then
-                print_pass "$(basename $module) is $line_count LOC (limit: 150)"
+            local line_count
+            line_count=$(wc -l < "$module")
+            if [[ $line_count -le ${LOC_LIMIT_TASK} ]]; then
+                print_pass "$(basename $module) is $line_count LOC (limit: ${LOC_LIMIT_TASK})"
             else
-                print_warn "$(basename $module) is $line_count LOC (exceeds indicative limit: 150)"
+                print_warn "$(basename $module) is $line_count LOC (exceeds indicative limit: ${LOC_LIMIT_TASK})"
             fi
         fi
     done

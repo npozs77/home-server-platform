@@ -7,6 +7,9 @@
 
 set -euo pipefail
 
+# Size limits: single source of truth
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/operations/utils/governance-limits.sh"
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -57,13 +60,13 @@ test_deployment_script_syntax() {
 }
 
 test_deployment_script_size() {
-    run_test "Deployment script LOC (target ~300)"
+    run_test "Deployment script LOC (target ~${LOC_LIMIT_DEPLOY})"
     local line_count
     line_count=$(wc -l < "$DEPLOY_SCRIPT")
-    if [[ $line_count -le 300 ]]; then
-        print_pass "Deployment script is $line_count LOC (limit: 300)"
+    if [[ $line_count -le ${LOC_LIMIT_DEPLOY} ]]; then
+        print_pass "Deployment script is $line_count LOC (limit: ${LOC_LIMIT_DEPLOY})"
     else
-        print_warn "Deployment script is $line_count LOC (exceeds indicative limit: 300)"
+        print_warn "Deployment script is $line_count LOC (exceeds indicative limit: ${LOC_LIMIT_DEPLOY})"
     fi
 }
 

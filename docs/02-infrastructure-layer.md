@@ -15,7 +15,7 @@ Infrastructure services layer providing DNS (Pi-hole), reverse proxy (Caddy), an
 
 ### Pi-hole (DNS)
 - **Container**: pihole
-- **Image**: pihole/pihole:latest
+- **Image**: `pihole/pihole:${PIHOLE_VERSION}` (pinned in `services.env`, currently 2026.10.1)
 - **Network**: host networking (port 53 UDP/TCP, port 8888 HTTP)
 - **Web Interface**: https://pihole.home.mydomain.com (proxied via Caddy)
 - **Direct Access**: http://192.168.1.2:8888/admin
@@ -24,7 +24,7 @@ Infrastructure services layer providing DNS (Pi-hole), reverse proxy (Caddy), an
 
 ### Caddy (Reverse Proxy)
 - **Container**: caddy
-- **Image**: caddy:alpine
+- **Image**: `caddy:${CADDY_VERSION}` (pinned in `services.env`, currently 2.11.9-alpine)
 - **Network**: homeserver
 - **Ports**: 80 (HTTP), 443 (HTTPS)
 - **Config**: /opt/homeserver/configs/caddy/Caddyfile
@@ -32,11 +32,23 @@ Infrastructure services layer providing DNS (Pi-hole), reverse proxy (Caddy), an
 
 ### Netdata (Monitoring)
 - **Container**: netdata
-- **Image**: netdata/netdata:latest
+- **Image**: `netdata/netdata:${NETDATA_VERSION}` (pinned in `services.env`, currently v2.12.3)
 - **Network**: homeserver
 - **Port**: 19999
 - **Dashboard**: https://monitor.home.mydomain.com
 - **Config**: /opt/homeserver/configs/netdata/
+
+## Image Versions and Updates
+
+The three containers above are started with `docker run` by their Phase 2 tasks. The image
+pin and the `docker run` definition live in one place,
+`scripts/operations/utils/infra-containers.sh`; the pins are `CADDY_VERSION`,
+`PIHOLE_VERSION` and `NETDATA_VERSION` in `services.env` (never `latest`). The reference
+commands below show the definition for documentation only — do not edit them in place.
+
+To update: bump the variable in `services.env`, then `make update-infra SERVICE=<name>`
+(pulls first, recreates, waits for healthy, rolls back automatically on failure). Pi-hole
+causes about a minute of LAN DNS downtime. Details: `docs/17-core-service-updates.md`.
 
 ## Common Operations
 
@@ -198,7 +210,7 @@ docker run -d \
     --health-timeout 10s \
     --health-retries 3 \
     --health-start-period 60s \
-    pihole/pihole:latest
+    pihole/pihole:2026.10.1      # = pihole/pihole:${PIHOLE_VERSION}
 ```
 
 **Caddy deployment command** (for reference):
@@ -219,7 +231,7 @@ docker run -d \
     --health-timeout 10s \
     --health-retries 3 \
     --health-start-period 30s \
-    caddy:alpine
+    caddy:2.11.9-alpine          # = caddy:${CADDY_VERSION}
 ```
 
 ### Network Management

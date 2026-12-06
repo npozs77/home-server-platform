@@ -135,10 +135,17 @@ backup_service() {
     if $DRY_RUN; then
         log_msg "INFO" "$SCRIPT_NAME" "${svc}: dry-run — would rsync ${data_dir}/ to ${backup_dest}/data-${timestamp}/"
     else
-        if rsync -a --delete "${data_dir}/" "${backup_dest}/data-${timestamp}/"; then
+        # --exclude .mongodb/: mongosh client logs/history (transient, not data).
+        # rsync exit 24 = "some files vanished" (live data dirs); everything else
+        # was copied, so treat it as a warning rather than a failure.
+        local rsync_rc=0
+        rsync -a --delete --exclude='.mongodb/' "${data_dir}/" "${backup_dest}/data-${timestamp}/" || rsync_rc=$?
+        if [[ $rsync_rc -eq 0 ]]; then
             log_msg "INFO" "$SCRIPT_NAME" "${svc}: data dir synced"
+        elif [[ $rsync_rc -eq 24 ]]; then
+            log_msg "WARN" "$SCRIPT_NAME" "${svc}: data dir synced; some files vanished during copy (rsync 24)"
         else
-            log_msg "ERROR" "$SCRIPT_NAME" "${svc}: rsync failed for data dir"
+            log_msg "ERROR" "$SCRIPT_NAME" "${svc}: rsync failed for data dir (exit ${rsync_rc})"
             FAILURES=$((FAILURES + 1))
             return 1
         fi

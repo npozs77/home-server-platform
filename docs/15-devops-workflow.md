@@ -107,8 +107,10 @@ templates) — they do not pull new Docker **images**. Image updates are separat
 
 - **Core platform services** (Wiki.js, Immich, Ollama/Open WebUI, Jellyfin):
   `make update-core SERVICE=<name>` — backs up (if stateful), pulls, recreates,
-  validates. See `docs/17-core-service-updates.md`. `docker-run` infra
-  (caddy/pihole/netdata) is updated via its Phase 2 task, not this path.
+  validates. See `docs/17-core-service-updates.md`.
+- **docker-run infra** (caddy/pihole/netdata):
+  `make update-infra SERVICE=<name>` — pulls the version pinned in `services.env`,
+  recreates, validates, rolls back automatically on failure. Same doc.
 - **Helper-managed services** (e.g. vocabgen, musivault):
   `docker-service-helper.sh update <name>` — see `docs/16-docker-service-helper.md`.
 

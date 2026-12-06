@@ -272,6 +272,7 @@ crash), behaviour depends on the job's purpose. The rule:
 | scheduled maintenance job | (app container) | skip, exit 0 | A missed periodic top-up during a reboot is a no-op; the next run catches up. |
 | `backup-immich.sh` | immich-postgres | hard fail, exit 3 + alert | No DB dump = no usable Immich backup; you want to know now. |
 | `backup-wiki-llm.sh` | wiki-db | skip `pg_dump` (WARN), continue rsync | Filesystem content is still worth backing up without the DB dump. |
+| `backup-jellyfin.sh` | jellyfin | copy anyway, leave it stopped | A stopped Jellyfin is already a consistent copy; a running one is stopped for the copy and always restarted. |
 | `backup-helper-services.sh` | pre_command target | skip pre_command (WARN), continue rsync | The live data dir (incl. the DB file) is still backed up; only the consistent snapshot is skipped. |
 
 **Why they differ:** for `backup-immich`, the database *is* the backup — a

@@ -7,6 +7,9 @@
 
 # Note: Not using set -e to allow all tests to run even if some fail
 
+# Size limits: single source of truth
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/operations/utils/governance-limits.sh"
+
 # Test framework
 TESTS_PASSED=0
 TESTS_FAILED=0
@@ -181,15 +184,15 @@ if [[ -f "$SCRIPT" ]]; then
     fi
 fi
 
-# --- Test 15: LOC check (indicative ~150) ---
+# --- Test 15: LOC check (indicative: LOC_LIMIT_TASK) ---
 echo ""
-echo "--- Test 15: LOC check (target ~150) ---"
+echo "--- Test 15: LOC check (target ${LOC_LIMIT_TASK}) ---"
 if [[ -f "$SCRIPT" ]]; then
     line_count=$(wc -l < "$SCRIPT")
-    if [[ $line_count -le 150 ]]; then
-        print_pass "Script is $line_count LOC (within 150 limit)"
+    if [[ $line_count -le $LOC_LIMIT_TASK ]]; then
+        print_pass "Script is $line_count LOC (within ${LOC_LIMIT_TASK} limit)"
     else
-        print_warn "Script is $line_count LOC (exceeds indicative 150 limit — Warning only)"
+        print_warn "Script is $line_count LOC (exceeds indicative ${LOC_LIMIT_TASK} limit — Warning only)"
     fi
 fi
 
