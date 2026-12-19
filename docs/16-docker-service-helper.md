@@ -95,6 +95,26 @@ docker-service-helper.sh start <name>
 docker-service-helper.sh backup <name>            # runs scripts/backup/backup-<name>.sh
 ```
 
+## Backup copy retention
+
+Each backup run writes `helper-services/<name>/data-<timestamp>/` on the backup
+disk. Files unchanged since the previous copy are hardlinked, so a copy only
+costs the space of what changed. A `.partial` copy is from a failed run.
+
+`prune-helper-backups.sh` keeps the newest copy of each of the last 14 days,
+8 weeks and 6 months that have copies, and always the newest one. It runs after
+each successful backup only when `HELPER_BACKUP_PRUNE="true"` is set in
+`services.env`; the `HELPER_BACKUP_KEEP_*` settings change the counts. Other
+files in the service's backup folder are never touched.
+
+```bash
+# Review what the policy would delete
+sudo /opt/homeserver/scripts/backup/prune-helper-backups.sh --dry-run
+```
+
+Restore by copying files **out** of a copy. Do not edit files in place: a
+hardlinked file is shared with other copies.
+
 ## Limitations & Workarounds
 
 Learned from the VocabGen and MusiVault deployments
