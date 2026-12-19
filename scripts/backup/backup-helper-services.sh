@@ -22,8 +22,8 @@ source "${UTILS_DIR}/log-utils.sh"
 [[ -f /opt/homeserver/configs/services.env ]] && source /opt/homeserver/configs/services.env
 
 BACKUP_MOUNT="${BACKUP_MOUNT:-/mnt/backup}"
-SERVICES_CONFIG="/opt/homeserver/configs/helper-services/services.yml"
-DATA_BASE="/mnt/data/services"
+SERVICES_CONFIG="${SERVICES_CONFIG:-/opt/homeserver/configs/helper-services/services.yml}"
+DATA_BASE="${DATA_BASE:-/mnt/data/services}"
 
 # Parse arguments
 for arg in "$@"; do
@@ -138,8 +138,18 @@ backup_service() {
         # --exclude .mongodb/: mongosh client logs/history (transient, not data).
         # rsync exit 24 = "some files vanished" (live data dirs); everything else
         # was copied, so treat it as a warning rather than a failure.
-        local rsync_rc=0
-        rsync -a --delete --exclude='.mongodb/' "${data_dir}/" "${backup_dest}/data-${timestamp}/" || rsync_rc=$?
+        # Unchanged files are hardlinked to the previous copy. The copy is written
+        # as .partial and renamed on success, so a failed run never looks complete.
+        local rsync_rc=0 copy link_args=()
+        # Glob results are sorted, so the last complete copy is the newest
+        for copy in "$backup_dest"/data-????????_??????; do
+            [[ -d "$copy" ]] && link_args=(--link-dest="$copy")
+        done
+        rsync -a --delete --exclude='.mongodb/' ${link_args[@]+"${link_args[@]}"} \
+            "${data_dir}/" "${backup_dest}/data-${timestamp}.partial/" || rsync_rc=$?
+        if [[ $rsync_rc -eq 0 || $rsync_rc -eq 24 ]]; then
+            mv "${backup_dest}/data-${timestamp}.partial" "${backup_dest}/data-${timestamp}"
+        fi
         if [[ $rsync_rc -eq 0 ]]; then
             log_msg "INFO" "$SCRIPT_NAME" "${svc}: data dir synced"
         elif [[ $rsync_rc -eq 24 ]]; then
@@ -166,6 +176,15 @@ backup_service() {
                 fi
             fi
         done < <(yq -r ".services.${svc}.backup.paths[]" "$SERVICES_CONFIG" 2>/dev/null)
+    fi
+
+    # Retention is opt-in, and only runs after this service's copy succeeded
+    if [[ "${HELPER_BACKUP_PRUNE:-false}" == "true" ]]; then
+        local prune_args=("$svc"); $DRY_RUN && prune_args+=(--dry-run)
+        if ! BACKUP_MOUNT="$BACKUP_MOUNT" bash "${SCRIPT_DIR}/prune-helper-backups.sh" "${prune_args[@]}"; then
+            log_msg "ERROR" "$SCRIPT_NAME" "${svc}: pruning old copies failed"
+            FAILURES=$((FAILURES + 1))
+        fi
     fi
 
     BACKED_UP=$((BACKED_UP + 1))
