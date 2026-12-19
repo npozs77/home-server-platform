@@ -438,7 +438,7 @@ docker logs caddy | grep error
 
 **Manual open/mount**:
 ```bash
-sudo cryptsetup luksOpen /dev/sdb2 backup_crypt
+sudo cryptsetup luksOpen /dev/disk/by-uuid/<backup-uuid> backup_crypt
 sudo mount /dev/mapper/backup_crypt /mnt/backup
 ```
 

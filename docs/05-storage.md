@@ -404,7 +404,7 @@ External DAS (Direct Attached Storage) with ~900GB LUKS-encrypted partition used
 
 ### Encryption
 
-- **Device**: `/dev/sdb2`
+- **Device**: the `backup_crypt` UUID in `/etc/crypttab` (disk names such as `/dev/sdb2` can change)
 - **LUKS mapper**: `backup_crypt` → `/dev/mapper/backup_crypt`
 - **Filesystem**: ext4
 - **Mount point**: `/mnt/backup/`
@@ -460,10 +460,11 @@ External DAS (Direct Attached Storage) with ~900GB LUKS-encrypted partition used
 
 ```bash
 # Open and mount
-sudo cryptsetup luksOpen /dev/sdb2 backup_crypt
+sudo cryptsetup luksOpen /dev/disk/by-uuid/<backup-uuid> backup_crypt
 sudo mount /dev/mapper/backup_crypt /mnt/backup
 
-# Unmount and close
+# Unmount and close (pause auto-recovery first, see docs/12-runbooks.md)
+sudo touch /run/backup-mount.paused
 sudo umount /mnt/backup
 sudo cryptsetup luksClose backup_crypt
 ```

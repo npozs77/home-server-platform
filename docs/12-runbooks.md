@@ -118,12 +118,15 @@ Operational procedures for troubleshooting and resolving common issues.
 
 Reference procedures for LUKS-encrypted partitions on this server. Commands with brief context — not a tutorial.
 
+Disk names such as `/dev/sdb2` can change after a reboot or USB reconnect, so
+DAS commands below use the UUID: `grep backup_crypt /etc/crypttab`.
+
 ### Key Slot Inventory
 
 | Partition | Device | Mapper Name | Slot 0 | Slot 1 |
 |-----------|--------|-------------|--------|--------|
 | Data | `/dev/nvme0n1p3` | `data_crypt` | Passphrase | `/root/.luks-key` |
-| Backup (DAS) | `/dev/sdb2` | `backup_crypt` | Passphrase | `/root/.luks-key` |
+| Backup (DAS) | `UUID=<backup-uuid>` | `backup_crypt` | Passphrase | `/root/.luks-key` |
 
 Both partitions use the same passphrase and the same key file.
 
@@ -131,7 +134,7 @@ Both partitions use the same passphrase and the same key file.
 
 ```bash
 sudo cryptsetup luksDump /dev/nvme0n1p3 | grep -A1 "Key Slot"
-sudo cryptsetup luksDump /dev/sdb2 | grep -A1 "Key Slot"
+sudo cryptsetup luksDump /dev/disk/by-uuid/<backup-uuid> | grep -A1 "Key Slot"
 ```
 
 Expect slot 0 (passphrase) and slot 1 (key file) to show `ENABLED`.
@@ -146,7 +149,7 @@ sudo mount /dev/mapper/data_crypt /mnt/data
 
 Backup partition (DAS):
 ```bash
-sudo cryptsetup luksOpen /dev/sdb2 backup_crypt
+sudo cryptsetup luksOpen /dev/disk/by-uuid/<backup-uuid> backup_crypt
 sudo mount /dev/mapper/backup_crypt /mnt/backup
 ```
 
@@ -165,14 +168,14 @@ sudo chmod 600 /root/.luks-key
 # Remove old key slot 1 and add new key file to both partitions
 sudo cryptsetup luksRemoveKey /dev/nvme0n1p3 --key-slot 1
 sudo cryptsetup luksAddKey /dev/nvme0n1p3 /root/.luks-key
-sudo cryptsetup luksRemoveKey /dev/sdb2 --key-slot 1
-sudo cryptsetup luksAddKey /dev/sdb2 /root/.luks-key
+sudo cryptsetup luksRemoveKey /dev/disk/by-uuid/<backup-uuid> --key-slot 1
+sudo cryptsetup luksAddKey /dev/disk/by-uuid/<backup-uuid> /root/.luks-key
 ```
 
 Verify both partitions have the new key file:
 ```bash
 sudo cryptsetup luksDump /dev/nvme0n1p3 | grep "Key Slot 1"
-sudo cryptsetup luksDump /dev/sdb2 | grep "Key Slot 1"
+sudo cryptsetup luksDump /dev/disk/by-uuid/<backup-uuid> | grep "Key Slot 1"
 ```
 
 ### Passphrase Forgotten
@@ -198,7 +201,7 @@ sudo cryptsetup luksHeaderRestore /dev/nvme0n1p3 \
     --header-backup-file /root/luks-header-backup-nvme0n1p3.img
 
 # Backup partition (DAS)
-sudo cryptsetup luksHeaderRestore /dev/sdb2 \
+sudo cryptsetup luksHeaderRestore /dev/disk/by-uuid/<backup-uuid> \
     --header-backup-file /root/luks-header-backup-sdb2.img
 ```
 
@@ -209,7 +212,7 @@ Header backups are also stored on the DAS at `/mnt/backup/configs/system/`.
 ```bash
 sudo cryptsetup luksHeaderBackup /dev/nvme0n1p3 \
     --header-backup-file /root/luks-header-backup-nvme0n1p3.img
-sudo cryptsetup luksHeaderBackup /dev/sdb2 \
+sudo cryptsetup luksHeaderBackup /dev/disk/by-uuid/<backup-uuid> \
     --header-backup-file /root/luks-header-backup-sdb2.img
 sudo chmod 600 /root/luks-header-backup-*.img
 ```
@@ -229,7 +232,7 @@ The DAS is configured with `luks,nofail` in crypttab, so it **auto-unlocks and a
 If auto-mount fails (e.g. the DAS was disconnected at boot), open and mount manually:
 
 ```bash
-sudo cryptsetup luksOpen /dev/sdb2 backup_crypt --key-file /root/.luks-key
+sudo cryptsetup luksOpen /dev/disk/by-uuid/<backup-uuid> backup_crypt --key-file /root/.luks-key
 sudo mount /mnt/backup
 ```
 
@@ -242,6 +245,35 @@ After a reboot, confirm the DAS came up on its own:
 ```bash
 systemctl is-active systemd-cryptsetup@backup_crypt.service   # expect: active
 mountpoint -q /mnt/backup && echo "auto-mounted OK"
+```
+
+### Backup Volume Dropped (USB Disconnect)
+
+If the DAS drops off USB and reconnects, `/mnt/backup` stays unmounted and
+`backup_crypt` still points at the vanished device (`cryptsetup status` shows
+`device: (null)`). Mounting fails until the mapper is closed and reopened.
+
+`ensure-backup-mount.sh` does this automatically, from the 15-minute health
+check and before each backup, and emails the result. It waits while a backup is
+running, so a drop during a backup fails that run.
+
+```bash
+# Run it by hand
+sudo /opt/homeserver/scripts/backup/ensure-backup-mount.sh
+
+# Planned unmount: pause recovery first, or it remounts within 15 minutes
+sudo touch /run/backup-mount.paused    # cleared on reboot
+sudo rm /run/backup-mount.paused       # resume
+```
+
+If recovery fails:
+
+```bash
+journalctl -k | grep -E "USB disconnect|EXT4"          # did the DAS drop?
+sudo umount /mnt/backup; sudo cryptsetup close backup_crypt
+sudo cryptsetup open --key-file /root/.luks-key UUID=<backup-uuid> backup_crypt
+sudo e2fsck -f -n /dev/mapper/backup_crypt             # inspect before repairing
+sudo mount /mnt/backup
 ```
 
 ### Both Keys Lost (Passphrase + Key File)
