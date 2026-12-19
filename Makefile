@@ -86,9 +86,11 @@ governance: ## Validate governance (script sizes, patterns, executable bits)
 
 .PHONY: secrets
 secrets: ## Scan for committed secrets with gitleaks (skips gracefully if not installed)
-	@command -v gitleaks >/dev/null 2>&1 \
-		&& gitleaks detect --source . --config .gitleaks.toml --no-banner \
-		|| echo "⚠ gitleaks not installed locally — CI runs it; skipping"
+	@if command -v gitleaks >/dev/null 2>&1; then \
+		gitleaks detect --source . --config .gitleaks.toml --no-banner; \
+	else \
+		echo "⚠ gitleaks not installed locally — CI runs it; skipping"; \
+	fi
 
 .PHONY: mirror-check
 mirror-check: ## Dry-run the public-mirror filter locally and prove no private content leaks

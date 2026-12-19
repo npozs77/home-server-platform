@@ -32,7 +32,7 @@ cd "$SIM"
 
 echo "[${SCRIPT_NAME}] running the mirror strip (paths + glob + replace-text)..."
 git filter-repo --invert-paths \
-    --path .kiro/ --path input/ --path private/ --path .gitleaks.toml --path .github/ \
+    --path .kiro/ --path input/ --path private/ --path .gitleaks.toml --path .gitleaksignore --path .github/ \
     --path-glob '*REDACTED*' \
     --replace-text "${WORK}/redactions.txt" \
     --force >/dev/null
