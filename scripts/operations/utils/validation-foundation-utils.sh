@@ -321,6 +321,14 @@ validate_shell_environment() {
         status="FAIL"
     fi
     
+    # Check ~/.local/bin on PATH
+    if grep -q 'HOME/.local/bin' /etc/zsh/zshenv 2>/dev/null; then
+        print_success ".local/bin added to zsh PATH"
+    else
+        print_error ".local/bin NOT on zsh PATH (re-run task-ph1-09)"
+        status="FAIL"
+    fi
+    
     # Check global .zshrc
     if [[ -f /etc/zsh/.zshrc ]]; then
         print_success "Global .zshrc exists"

@@ -26,6 +26,19 @@ source /opt/homeserver/scripts/operations/utils/output-utils.sh
 DRY_RUN=false
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=true
 
+# Put ~/.local/bin on PATH for every zsh, including "ssh host cmd". zshenv is the
+# only user-independent file read then (ZDOTDIR hides ~/.zshenv and ~/.zshrc).
+# Runs before the idempotency check so configured servers get it too.
+if ! grep -q 'HOME/.local/bin' /etc/zsh/zshenv 2>/dev/null; then
+    if [[ "$DRY_RUN" == true ]]; then
+        print_info "[DRY-RUN] Would add ~/.local/bin to PATH in /etc/zsh/zshenv"
+    else
+        print_info "Adding ~/.local/bin to PATH in /etc/zsh/zshenv..."
+        mkdir -p /etc/zsh
+        echo '[[ -d "$HOME/.local/bin" ]] && export PATH="$HOME/.local/bin:$PATH"' >> /etc/zsh/zshenv
+    fi
+fi
+
 # Idempotency check
 if [[ -d /usr/share/oh-my-zsh ]] && [[ -d /usr/share/powerlevel10k ]] && \
    [[ -f /etc/zsh/.zshrc ]] && grep -q "ZDOTDIR=/etc/zsh" /etc/zsh/zshenv 2>/dev/null; then
