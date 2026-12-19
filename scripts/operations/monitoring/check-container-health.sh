@@ -24,6 +24,12 @@ source "${UTILS_DIR}/log-utils.sh"
 source "${UTILS_DIR}/env-utils.sh"
 load_env_files || log_msg "WARN" "$SCRIPT_NAME" "Could not load env files"
 
+# Backup volume check: recovers from a DAS USB drop. Never blocks container checks.
+ENSURE_MOUNT="${SCRIPT_DIR}/../../backup/ensure-backup-mount.sh"
+MOUNT_ARGS=(); $DRY_RUN && MOUNT_ARGS=(--dry-run)
+bash "$ENSURE_MOUNT" ${MOUNT_ARGS[@]+"${MOUNT_ARGS[@]}"} \
+    || log_msg "WARN" "$SCRIPT_NAME" "Backup volume is not available"
+
 # Read container list from config (skip comments and blank lines)
 if [[ ! -f "$CONFIG_FILE" ]]; then
     log_msg "ERROR" "$SCRIPT_NAME" "Config file not found: ${CONFIG_FILE}"

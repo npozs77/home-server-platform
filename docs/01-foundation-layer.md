@@ -210,7 +210,7 @@ sudo mount /dev/mapper/data_crypt /mnt/data
 
 **Manual Unlock** (backup partition):
 ```bash
-sudo cryptsetup luksOpen /dev/sdb2 backup_crypt
+sudo cryptsetup luksOpen /dev/disk/by-uuid/<backup-uuid> backup_crypt
 sudo mount /dev/mapper/backup_crypt /mnt/backup
 ```
 
@@ -592,7 +592,7 @@ sudo systemctl status unattended-upgrades
 
 **Solutions (backup partition / DAS)**:
 1. Check DAS is connected: `lsblk | grep sdb`
-2. Manual unlock: `sudo cryptsetup luksOpen /dev/sdb2 backup_crypt`
+2. Manual unlock: `sudo cryptsetup luksOpen /dev/disk/by-uuid/<backup-uuid> backup_crypt`
 3. Manual mount: `sudo mount /dev/mapper/backup_crypt /mnt/backup`
 4. Note: DAS uses `nofail,noauto` — it is NOT auto-opened at boot by design
 

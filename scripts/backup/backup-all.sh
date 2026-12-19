@@ -40,6 +40,10 @@ acquire_lock "/run/backup-all.lock" "$SCRIPT_NAME"; rc=$?
 [[ $rc -eq 2 ]] && exit 2   # cannot open lock file
 [[ $rc -eq 1 ]] && exit 0   # another run in progress — skip cleanly
 
+# Remount the volume if the DAS dropped off USB; the guard below has the last word
+bash "$(dirname "${BASH_SOURCE[0]}")/ensure-backup-mount.sh" --from-backup $DRY_RUN_FLAG \
+    || log_msg "WARN" "$SCRIPT_NAME" "Backup volume recovery failed"
+
 # Mount guard
 if ! mountpoint -q "$BACKUP_MOUNT"; then
     log_msg "ERROR" "$SCRIPT_NAME" "Mount point ${BACKUP_MOUNT} is not mounted"

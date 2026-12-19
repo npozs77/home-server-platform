@@ -233,7 +233,7 @@ ssh homeserver 'test -x /opt/homeserver/scripts/operations/monitoring/check-back
 
 **Solutions**:
 1. Check DAS is physically connected: `lsblk | grep sdb`
-2. Open LUKS manually: `sudo cryptsetup luksOpen /dev/sdb2 backup_crypt`
+2. Open LUKS manually: `sudo cryptsetup luksOpen /dev/disk/by-uuid/<backup-uuid> backup_crypt`
 3. Mount: `sudo mount /dev/mapper/backup_crypt /mnt/backup`
 4. If LUKS header corrupted: see `docs/12-runbooks.md` → LUKS Disk Encryption Recovery
 
