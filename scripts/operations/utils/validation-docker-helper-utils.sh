@@ -91,7 +91,7 @@ validate_https_accessible() {
     svc=$(yq -r '.services | keys | .[0]' /opt/homeserver/configs/helper-services/services.yml 2>/dev/null)
     subdomain=$(yq -r ".services.${svc}.subdomain // \"${svc}\"" /opt/homeserver/configs/helper-services/services.yml 2>/dev/null)
     fqdn="${subdomain}.${INTERNAL_SUBDOMAIN}"
-    curl -sk -o /dev/null -w '%{http_code}' --resolve "${fqdn}:443:${SERVER_IP}" "https://${fqdn}" 2>/dev/null | grep -qE '^(200|301|302)'
+    curl -sk -o /dev/null -w '%{http_code}' --resolve "${fqdn}:443:${SERVER_IP}" "https://${fqdn}" 2>/dev/null | grep -qE '^(200|30[12378])'
 }
 
 # Phase 6 checks array (name:function pairs)

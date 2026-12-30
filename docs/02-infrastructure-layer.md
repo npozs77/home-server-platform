@@ -75,27 +75,30 @@ docker logs pihole --tail 50
 
 ### Caddy Management
 
-**Reload Caddyfile** (after in-place edit with `nano` or `sed`):
+**Reload Caddyfile** (after an edit that keeps the file, e.g. with `nano`):
 ```bash
 docker exec caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 
-**Caddyfile update procedure** (when replacing the file via `cp` or `scp`):
+**Caddyfile update procedure**:
 
-The Caddyfile is bind-mounted as a single file. Docker holds a reference to the original inode. If you replace the file (via `cp`, `scp`, or redirect `>`), the container keeps reading the old inode and `caddy reload` silently uses stale config.
+The Caddyfile is bind-mounted as a single file. Docker holds a reference to the original inode. If the file is replaced (new inode), the container keeps reading the old one and `caddy reload` silently uses stale config.
 
 ```bash
-# WRONG — creates new inode, container won't see changes:
-cp /tmp/new-Caddyfile /opt/homeserver/configs/caddy/Caddyfile
-scp local-Caddyfile homeserver:/opt/homeserver/configs/caddy/Caddyfile
-
-# RIGHT — edit in-place (preserves inode):
+# Keeps the inode — a reload is enough:
 nano /opt/homeserver/configs/caddy/Caddyfile
-sed -i 's/old/new/' /opt/homeserver/configs/caddy/Caddyfile
+cp /tmp/new-Caddyfile /opt/homeserver/configs/caddy/Caddyfile    # overwrites the existing file
+cat /tmp/new-Caddyfile > /opt/homeserver/configs/caddy/Caddyfile
 
-# OR — restart container after replacing file (picks up new inode):
-cp /tmp/new-Caddyfile /opt/homeserver/configs/caddy/Caddyfile
+# Replaces the file — restart Caddy afterwards:
+sed -i 's/old/new/' /opt/homeserver/configs/caddy/Caddyfile
+mv /tmp/new-Caddyfile /opt/homeserver/configs/caddy/Caddyfile
 docker restart caddy
+```
+
+Some editors also save by replacing the file. If unsure, compare the two copies; no output means Caddy sees the current file:
+```bash
+docker exec caddy cat /etc/caddy/Caddyfile | diff - /opt/homeserver/configs/caddy/Caddyfile
 ```
 
 Same applies to `starting.html` and any other single-file bind mount. Directory mounts (`/srv/pages`, `/data`, `/config`) are NOT affected — new files in a mounted directory are visible immediately.
@@ -349,9 +352,12 @@ docker exec caddy grep -A 4 "handle_errors" /etc/caddy/Caddyfile
 ```
 If missing, the container may be reading a stale Caddyfile (see "Caddyfile update procedure" above). Fix: `docker restart caddy`.
 
-**Check Caddyfile inode matches** (single-file bind mount gotcha):
+**Check the container sees the current Caddyfile** (single-file bind mount gotcha):
 ```bash
-# If these differ, container is reading stale config — restart required
+# Any difference means the container is reading stale config — restart required
+docker exec caddy cat /etc/caddy/Caddyfile | diff - /opt/homeserver/configs/caddy/Caddyfile
+
+# Inode numbers differ when the file was replaced
 stat -c %i /opt/homeserver/configs/caddy/Caddyfile
 docker exec caddy stat -c %i /etc/caddy/Caddyfile
 ```

@@ -108,6 +108,7 @@ docker ps | grep <name>          # expect (healthy) after ~30s
 | Container fails to start | `docker logs <name>` — image pull, env, or config error |
 | DNS not resolving | Confirm Pi-hole record: `docker-service-helper.sh validate <name>`; check `# BEGIN helper:<name>` block in Pi-hole custom DNS |
 | Caddy 502 | Backend not healthy yet, or `port` points at the wrong container (for multi-container, `port` is the frontend) |
+| TLS error on a new site, or a removed site still served | Caddy may hold an old Caddyfile: `docker exec caddy cat /etc/caddy/Caddyfile \| diff - /opt/homeserver/configs/caddy/Caddyfile`. Fix: `docker restart caddy` |
 | Healthcheck failing | App may not serve `/` — verify actual endpoint; default probe is `curl -f http://localhost:<port>/`, not `/health` |
 | Port conflict (no_proxy) | Another service already publishes that host port — pick a free one |
 | Build failure | Build-from-source needs a single Dockerfile; multi-container apps must use pre-built images + `extra_containers` |
