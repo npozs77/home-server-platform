@@ -29,6 +29,23 @@ docker-service-helper.sh list --json
 docker-service-helper.sh logs vocabgen --tail 50
 ```
 
+## Caddy changes and validation
+
+`add`, `update` and `remove` edit the Caddyfile in place and then:
+
+1. Validate the file. An invalid file is reverted and Caddy is not touched.
+2. Reload Caddy if the container sees the current file.
+3. Otherwise restart Caddy, which briefly interrupts all proxied sites. This
+   happens when something replaced the Caddyfile (see
+   [Caddy management](02-infrastructure-layer.md#caddy-management)).
+
+If Caddy still does not serve the file, the command reverts it and fails.
+`add` on an existing entry applies the file again, so it also repairs a stale
+Caddy.
+
+`validate` accepts HTTP 200, 301, 302, 303, 307 and 308, and fails if Caddy's
+copy of the Caddyfile differs from the host file. It never restarts Caddy.
+
 ## Service definition schema
 
 `services.yml` under `services:`. Only `name`, `image` (or `build`), and `port`

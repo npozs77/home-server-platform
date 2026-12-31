@@ -91,11 +91,52 @@ list_helper_services() { yq -r '.services | keys | .[]' "$SERVICES_CONFIG"; }
 # Caddy management (Req 3.1–3.8)
 # ---------------------------------------------------------------------------
 
-caddy_entry_exists() { grep -q "# BEGIN helper:${1}" "$CADDYFILE" 2>/dev/null; }
+caddy_entry_exists() { grep -q "^# BEGIN helper:${1}\$" "$CADDYFILE" 2>/dev/null; }
+
+# The Caddyfile is a single-file bind mount: a write that replaces the file (sed -i, mv)
+# leaves the container on the old one, and 'caddy reload' then succeeds with stale content.
+caddy_in_sync() { docker exec caddy cat /etc/caddy/Caddyfile 2>/dev/null | cmp -s - "$CADDYFILE"; }
+
+_caddy_reload() { docker exec caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1; }
+
+# Make the running Caddy serve the host Caddyfile. Restarts Caddy only if the file is
+# valid and the container's copy differs.
+apply_caddyfile() {
+    local out attempt
+    if ! out=$(docker exec -i caddy caddy validate --config - --adapter caddyfile < "$CADDYFILE" 2>&1); then
+        print_error "Caddyfile validation failed: $(echo "$out" | tail -n 1)"; return "$_SO_ERR_GENERAL"
+    fi
+    if caddy_in_sync; then
+        _caddy_reload && return 0
+        print_error "Caddy reload failed"; return "$_SO_ERR_GENERAL"
+    fi
+    print_info "Caddy has a stale Caddyfile — restarting Caddy (all proxied sites pause briefly)"
+    if ! docker restart caddy >/dev/null 2>&1; then
+        print_error "Caddy restart failed"; return "$_SO_ERR_GENERAL"
+    fi
+    # A successful reload shows Caddy is up again
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        caddy_in_sync && _caddy_reload && return 0
+        sleep 1
+    done
+    print_error "Caddy does not serve the current Caddyfile after restart"; return "$_SO_ERR_GENERAL"
+}
+
+# Apply a modified Caddyfile; on failure put the backup back (in place) and reload it
+_caddy_apply_or_revert() {
+    apply_caddyfile && return 0
+    cp "${CADDYFILE}.bak" "$CADDYFILE"
+    _caddy_reload || true
+    print_error "Reverted Caddyfile"; return "$_SO_ERR_GENERAL"
+}
 
 add_caddy_entry() {
     local svc="$1" subdomain="$2" port="$3" dry_run="${4:-false}"
-    if caddy_entry_exists "$svc"; then print_info "Caddy entry for '${svc}' already exists — skipping"; return 0; fi
+    if caddy_entry_exists "$svc"; then
+        print_info "Caddy entry for '${svc}' already exists — skipping"
+        [[ "$dry_run" == "true" ]] && return 0
+        apply_caddyfile; return
+    fi
     local fqdn="${subdomain}.${INTERNAL_SUBDOMAIN}"
     local block
     block=$(sed -e "s|{{SERVICE_NAME}}|${svc}|g" -e "s|{{SUBDOMAIN}}|${subdomain}|g" \
@@ -107,25 +148,27 @@ add_caddy_entry() {
     fi
     cp "$CADDYFILE" "${CADDYFILE}.bak"
     printf '\n%s\n' "$block" >> "$CADDYFILE"
-    if ! docker exec caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null; then
-        cp "${CADDYFILE}.bak" "$CADDYFILE"
-        print_error "Caddy reload failed — reverted Caddyfile"; return "$_SO_ERR_GENERAL"
-    fi
+    _caddy_apply_or_revert || return
     print_success "Added Caddy entry for ${fqdn}"
 }
 
 remove_caddy_entry() {
-    local svc="$1" dry_run="${2:-false}"
+    local svc="$1" dry_run="${2:-false}" tmp
     if ! caddy_entry_exists "$svc"; then print_info "No Caddy entry for '${svc}' — skipping"; return 0; fi
     if [[ "$dry_run" == "true" ]]; then
         print_info "[dry-run] Would remove Caddy entry for ${svc}"; return 0
     fi
-    cp "$CADDYFILE" "${CADDYFILE}.bak"
-    sed -i "/# BEGIN helper:${svc}/,/# END helper:${svc}/d" "$CADDYFILE"
-    if ! docker exec caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null; then
-        cp "${CADDYFILE}.bak" "$CADDYFILE"
-        print_error "Caddy reload failed — reverted Caddyfile"; return "$_SO_ERR_GENERAL"
+    # Without the END marker the sed range would delete to the end of the file
+    if ! grep -q "^# END helper:${svc}\$" "$CADDYFILE"; then
+        print_error "Missing '# END helper:${svc}' in ${CADDYFILE} — fix it by hand"; return "$_SO_ERR_GENERAL"
     fi
+    cp "$CADDYFILE" "${CADDYFILE}.bak"
+    # Write through the existing file (not sed -i) so the bind mount keeps seeing it
+    tmp=$(mktemp)
+    sed "/^# BEGIN helper:${svc}\$/,/^# END helper:${svc}\$/d" "$CADDYFILE" > "$tmp"
+    cat "$tmp" > "$CADDYFILE"
+    rm -f "$tmp"
+    _caddy_apply_or_revert || return
     print_success "Removed Caddy entry for ${svc}"
 }
 
@@ -313,8 +356,8 @@ validate_service() {
     if [[ "$no_proxy" != "true" ]]; then
         local fqdn="${subdomain}.${INTERNAL_SUBDOMAIN}"
         _check "DNS resolves ${fqdn}" "dig +short '@127.0.0.1' '${fqdn}' | grep -q '${SERVER_IP}'"
-        _check "Caddy entry exists" "caddy_entry_exists '${svc}'"
-        _check "HTTPS accessible" "curl -sk -o /dev/null -w '%{http_code}' --resolve '${fqdn}:443:${SERVER_IP}' 'https://${fqdn}' | grep -qE '^(200|301|302)'"
+        _check "Caddy entry exists and Caddyfile is current" "caddy_entry_exists '${svc}' && caddy_in_sync"
+        _check "HTTPS accessible" "curl -sk -o /dev/null -w '%{http_code}' --resolve '${fqdn}:443:${SERVER_IP}' 'https://${fqdn}' | grep -qE '^(200|30[12378])'"
     fi
     echo "${passed} / ${total} checks passed"
     [[ "$passed" -eq "$total" ]]
