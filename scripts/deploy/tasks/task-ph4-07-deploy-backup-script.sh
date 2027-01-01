@@ -49,7 +49,7 @@ if ! docker info &> /dev/null; then
 fi
 
 # Check immich-postgres container exists
-if ! docker ps --format '{{.Names}}' | grep -q "^immich-postgres$"; then
+if ! grep -q "^immich-postgres$" <<<"$(docker ps --format '{{.Names}}')"; then
     print_error "immich-postgres container is not running"
     print_info "Deploy Immich stack first (Task 3.3)"
     exit 3

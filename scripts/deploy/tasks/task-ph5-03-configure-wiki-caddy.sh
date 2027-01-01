@@ -66,7 +66,7 @@ fi
 print_info "Validating prerequisites..."
 
 # Check Caddy is running
-if ! docker ps --format '{{.Names}}' | grep -q '^caddy$'; then
+if ! grep -q '^caddy$' <<<"$(docker ps --format '{{.Names}}')"; then
     print_error "Caddy container is not running (should be deployed in Phase 2)"
     exit 3
 fi
@@ -78,7 +78,7 @@ if [[ ! -f "$CADDYFILE" ]]; then
 fi
 
 # Check wiki-server is running
-if ! docker ps --format '{{.Names}}' | grep -q '^wiki-server$'; then
+if ! grep -q '^wiki-server$' <<<"$(docker ps --format '{{.Names}}')"; then
     print_error "wiki-server container is not running (run Task 3.3 first)"
     exit 3
 fi

@@ -47,7 +47,7 @@ if [[ ! -f configs/samba/smb.conf ]]; then
 fi
 
 # Check idempotency
-if docker ps -a --format '{{.Names}}' | grep -q '^samba$'; then
+if grep -q '^samba$' <<<"$(docker ps -a --format '{{.Names}}')"; then
     echo "Samba container already exists"
     if [[ "$DRY_RUN" == false ]]; then
         read -rp "Recreate? (y/n): " confirm
@@ -112,7 +112,7 @@ EOFSAMBA
     echo "✓ Created configs/docker-compose/samba.yml (PGID=${FAMILY_GID})"
     
     # Create homeserver network if it doesn't exist
-    if ! docker network ls --format '{{.Name}}' | grep -q '^homeserver$'; then
+    if ! grep -q '^homeserver$' <<<"$(docker network ls --format '{{.Name}}')"; then
         echo "Creating homeserver Docker network..."
         docker network create homeserver
         echo "✓ Created homeserver network"
@@ -128,7 +128,7 @@ EOFSAMBA
     sleep 5
     
     # Verify container is running
-    if docker ps --format '{{.Names}}' | grep -q '^samba$'; then
+    if grep -q '^samba$' <<<"$(docker ps --format '{{.Names}}')"; then
         echo "✓ Samba container is running"
     else
         echo "✗ Samba container failed to start" >&2

@@ -93,7 +93,9 @@ validate_chat_https_access() {
 
 # Validate at least one LLM model available
 validate_ollama_model_available() {
-    docker exec ollama ollama list 2>/dev/null | grep -qv "^NAME"
+    local models
+    models="$(docker exec ollama ollama list 2>/dev/null)" || return 1
+    [[ -n "$(sed '/^NAME/d' <<<"$models")" ]]
 }
 
 # Validate Open WebUI can communicate with Ollama

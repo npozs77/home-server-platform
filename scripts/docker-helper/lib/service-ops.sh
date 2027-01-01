@@ -75,7 +75,7 @@ validate_service_definition() {
         return "$_SO_ERR_VALIDATION"
     fi
     # Container name conflict (dynamic check — skip if helper-managed for idempotency)
-    if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "$svc"; then
+    if grep -qx "$svc" <<<"$(docker ps -a --format '{{.Names}}' 2>/dev/null)"; then
         if [[ ! -f "${COMPOSE_DIR}/${svc}/docker-compose.yml" ]]; then
             print_error "Service name '${svc}' conflicts with existing container"
             return "$_SO_ERR_CONFLICT"
@@ -189,7 +189,7 @@ add_dns_record() {
     local fqdn="${subdomain}.${INTERNAL_SUBDOMAIN}"
     local dns_record="${SERVER_IP} ${fqdn}"
 
-    if ! docker ps --format '{{.Names}}' | grep -q '^pihole$'; then
+    if ! grep -q '^pihole$' <<<"$(docker ps --format '{{.Names}}')"; then
         print_error "Pi-hole container is not running"; return "$_SO_ERR_GENERAL"
     fi
     if dns_record_exists "$subdomain"; then print_info "DNS record for '${fqdn}' already exists — skipping"; return 0; fi
@@ -230,7 +230,7 @@ remove_dns_record() {
     local subdomain="$1" dry_run="${2:-false}"
     local fqdn="${subdomain}.${INTERNAL_SUBDOMAIN}"
 
-    if ! docker ps --format '{{.Names}}' | grep -q '^pihole$'; then
+    if ! grep -q '^pihole$' <<<"$(docker ps --format '{{.Names}}')"; then
         print_error "Pi-hole container is not running"; return "$_SO_ERR_GENERAL"
     fi
     if ! dns_record_exists "$subdomain"; then print_info "No DNS record for '${fqdn}' — skipping"; return 0; fi

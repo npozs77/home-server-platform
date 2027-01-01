@@ -68,7 +68,7 @@ fi
 print_info "Validating prerequisites..."
 
 # Check Pi-hole is running
-if ! docker ps --format '{{.Names}}' | grep -q '^pihole$'; then
+if ! grep -q '^pihole$' <<<"$(docker ps --format '{{.Names}}')"; then
     print_error "Pi-hole container is not running (should be deployed in Phase 2)"
     exit 3
 fi
@@ -97,7 +97,7 @@ if echo "$CURRENT_JSON" | grep -q "${WIKI_DOMAIN}"; then
         fi
     fi
     # Reload Caddy to ensure certs are generated for this domain
-    if docker ps --format '{{.Names}}' | grep -q '^caddy$'; then
+    if grep -q '^caddy$' <<<"$(docker ps --format '{{.Names}}')"; then
         docker exec caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null && \
             print_success "Caddy reloaded" || true
     fi
@@ -173,7 +173,7 @@ else
     print_success "Wiki.js DNS record configured"
 
     # Reload Caddy to trigger certificate generation for the new DNS name
-    if docker ps --format '{{.Names}}' | grep -q '^caddy$'; then
+    if grep -q '^caddy$' <<<"$(docker ps --format '{{.Names}}')"; then
         print_info "Reloading Caddy to trigger certificate generation..."
         if docker exec caddy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null; then
             print_success "Caddy reloaded"

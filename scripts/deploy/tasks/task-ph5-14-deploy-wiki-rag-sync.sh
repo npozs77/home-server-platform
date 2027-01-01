@@ -68,7 +68,7 @@ else
 fi
 
 # Check Open WebUI container is running (warning only)
-if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^open-webui$"; then
+if grep -q "^open-webui$" <<<"$(docker ps --format '{{.Names}}' 2>/dev/null)"; then
     print_success "open-webui container is running"
 else
     print_info "Warning: open-webui container not running — sync will fail until available"

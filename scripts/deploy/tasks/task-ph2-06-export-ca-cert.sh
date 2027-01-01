@@ -30,7 +30,7 @@ DRY_RUN=false
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=true
 
 # Validate prerequisites
-if ! docker ps | grep -q caddy; then
+if ! grep -q caddy <<<"$(docker ps)"; then
     print_error "Caddy container not running. Run Task 4.1 first."
     exit 2
 fi

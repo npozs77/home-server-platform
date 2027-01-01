@@ -116,7 +116,7 @@ validate_logrotate_msmtp() {
 }
 
 validate_dns_service() {
-    if docker ps | grep -q pihole; then
+    if grep -q pihole <<<"$(docker ps)"; then
         print_success "Pi-hole container running"
         
         # Check health status
@@ -141,7 +141,7 @@ validate_dns_service() {
 validate_dns_resolution() {
     # Required env vars: INTERNAL_SUBDOMAIN, SERVER_IP (exported by calling script)
     
-    if docker ps | grep -q pihole; then
+    if grep -q pihole <<<"$(docker ps)"; then
         if nslookup "test.$INTERNAL_SUBDOMAIN" "$SERVER_IP" &>/dev/null; then
             print_success "DNS resolution working"
             return 0
@@ -156,7 +156,7 @@ validate_dns_resolution() {
 }
 
 validate_external_dns() {
-    if docker ps | grep -q pihole; then
+    if grep -q pihole <<<"$(docker ps)"; then
         if nslookup google.com "$SERVER_IP" &>/dev/null; then
             print_success "External DNS resolution working"
             return 0
@@ -171,7 +171,7 @@ validate_external_dns() {
 }
 
 validate_caddy_service() {
-    if docker ps | grep -q caddy; then
+    if grep -q caddy <<<"$(docker ps)"; then
         print_success "Caddy container running"
         
         # Check health status
@@ -196,7 +196,7 @@ validate_caddy_service() {
 validate_caddy_https() {
     # Required env vars: INTERNAL_SUBDOMAIN, SERVER_IP (exported by calling script)
     
-    if docker ps | grep -q caddy; then
+    if grep -q caddy <<<"$(docker ps)"; then
         local http_code
         http_code=$(curl -k -s -o /dev/null -w "%{http_code}" --resolve "monitor.${INTERNAL_SUBDOMAIN}:443:${SERVER_IP}" "https://monitor.${INTERNAL_SUBDOMAIN}" 2>/dev/null) || true
         if [[ "$http_code" == "200" ]] || [[ "$http_code" == "301" ]] || [[ "$http_code" == "302" ]]; then
@@ -252,7 +252,7 @@ validate_smtp_test() {
 }
 
 validate_netdata_service() {
-    if docker ps | grep -q netdata; then
+    if grep -q netdata <<<"$(docker ps)"; then
         print_success "Netdata container running"
         return 0
     else
@@ -264,7 +264,7 @@ validate_netdata_service() {
 validate_netdata_dashboard() {
     # Required env vars: INTERNAL_SUBDOMAIN, SERVER_IP (exported by calling script)
     
-    if docker ps | grep -q netdata; then
+    if grep -q netdata <<<"$(docker ps)"; then
         local http_code
         http_code=$(curl -k -s -o /dev/null -w "%{http_code}" --resolve "monitor.${INTERNAL_SUBDOMAIN}:443:${SERVER_IP}" "https://monitor.${INTERNAL_SUBDOMAIN}" 2>/dev/null) || true
         if [[ "$http_code" == "200" ]] || [[ "$http_code" == "301" ]] || [[ "$http_code" == "302" ]]; then
@@ -289,7 +289,7 @@ validate_pihole_container() { validate_dns_service; }
 validate_pihole_web_ui() {
     # Validates Pi-hole web interface is accessible via Caddy reverse proxy
     # Required env vars: INTERNAL_SUBDOMAIN, SERVER_IP
-    if ! docker ps | grep -q pihole; then
+    if ! grep -q pihole <<<"$(docker ps)"; then
         print_info "Pi-hole not yet deployed"
         return 1
     fi

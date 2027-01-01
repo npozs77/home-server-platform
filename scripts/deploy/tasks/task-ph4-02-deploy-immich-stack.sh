@@ -359,7 +359,7 @@ else
     # Verify all containers running
     print_info "Verifying all Immich containers are running..."
     for container in "${IMMICH_CONTAINERS[@]}"; do
-        if ! docker ps --format '{{.Names}}' | grep -q "^${container}$"; then
+        if ! grep -q "^${container}$" <<<"$(docker ps --format '{{.Names}}')"; then
             print_error "Container $container is not running"
             exit 1
         fi

@@ -35,7 +35,7 @@ DRY_RUN=false
 # Validate prerequisites
 validate_required_vars "SERVER_IP" "INTERNAL_SUBDOMAIN" || exit 3
 
-if ! docker ps | grep -q pihole; then
+if ! grep -q pihole <<<"$(docker ps)"; then
     print_error "Pi-hole container not running. Run Task 5.1 first."
     exit 2
 fi

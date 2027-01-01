@@ -48,7 +48,7 @@ if ! docker info &> /dev/null; then
 fi
 
 # Check wiki-db container exists (warning only — backup script handles missing gracefully)
-if docker ps --format '{{.Names}}' | grep -q "^wiki-db$"; then
+if grep -q "^wiki-db$" <<<"$(docker ps --format '{{.Names}}')"; then
     print_success "wiki-db container is running"
 else
     print_info "Warning: wiki-db container not running — pg_dump will be skipped at backup time"

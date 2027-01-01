@@ -91,23 +91,23 @@ else
 fi
 
 # Create custom network if not exists
-if ! docker network ls | grep -q homeserver; then
+if ! grep -q homeserver <<<"$(docker network ls)"; then
     print_info "Creating homeserver network..."
     docker network create homeserver
     print_success "Network created"
 fi
 
 # Check if Caddy already exists
-if docker ps -a | grep -q caddy; then
+if grep -q caddy <<<"$(docker ps -a)"; then
     print_info "Caddy container already exists"
-    if docker ps | grep -q caddy; then
+    if grep -q caddy <<<"$(docker ps)"; then
         print_info "Caddy is already running"
         exit 0
     else
         print_info "Starting existing Caddy container..."
         docker start caddy
         sleep 5
-        if docker ps | grep -q caddy; then
+        if grep -q caddy <<<"$(docker ps)"; then
             print_success "Caddy is running"
             exit 0
         fi
@@ -122,7 +122,7 @@ infra_run caddy
 print_success "Caddy container deployed"
 sleep 5
 
-if docker ps | grep -q caddy; then
+if grep -q caddy <<<"$(docker ps)"; then
     print_success "Caddy is running"
 else
     print_error "Caddy failed to start"

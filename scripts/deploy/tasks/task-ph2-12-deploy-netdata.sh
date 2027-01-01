@@ -40,16 +40,16 @@ fi
 mkdir -p /opt/homeserver/configs/netdata
 
 # Check if Netdata already running
-if docker ps | grep -q netdata; then
+if grep -q netdata <<<"$(docker ps)"; then
     print_info "Netdata is already running"
     exit 0
 fi
 
-if docker ps -a | grep -q netdata; then
+if grep -q netdata <<<"$(docker ps -a)"; then
     print_info "Starting existing Netdata container..."
     docker start netdata
     sleep 5
-    if docker ps | grep -q netdata; then
+    if grep -q netdata <<<"$(docker ps)"; then
         print_success "Netdata is running"
         exit 0
     fi
@@ -63,7 +63,7 @@ infra_run netdata
 print_success "Netdata container deployed"
 sleep 10
 
-if ! docker ps | grep -q netdata; then
+if ! grep -q netdata <<<"$(docker ps)"; then
     print_error "Netdata failed to start"
     docker logs netdata
     exit 1

@@ -150,16 +150,16 @@ fi
 mkdir -p /opt/homeserver/configs/pihole
 
 # Check if Pi-hole already running
-if docker ps | grep -q pihole; then
+if grep -q pihole <<<"$(docker ps)"; then
     print_info "Pi-hole is already running"
     exit 0
 fi
 
-if docker ps -a | grep -q pihole; then
+if grep -q pihole <<<"$(docker ps -a)"; then
     print_info "Starting existing Pi-hole container..."
     docker start pihole
     sleep 30
-    if docker ps | grep -q pihole; then
+    if grep -q pihole <<<"$(docker ps)"; then
         print_success "Pi-hole is running"
         exit 0
     fi
@@ -185,7 +185,7 @@ print_success "Pi-hole container deployed"
 print_info "Waiting for Pi-hole to initialize (60 seconds)..."
 sleep 60
 
-if docker ps | grep -q pihole; then
+if grep -q pihole <<<"$(docker ps)"; then
     print_success "Pi-hole is running"
     
     # Check health status

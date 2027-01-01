@@ -55,7 +55,7 @@ function validate_jellyfin_library_folder() {
 #   0 if valid, 1 if invalid
 function validate_jellyfin_media_group_access() {
     # Check Jellyfin container is running
-    if ! docker ps --format '{{.Names}}' | grep -q '^jellyfin$'; then
+    if ! grep -q '^jellyfin$' <<<"$(docker ps --format '{{.Names}}')"; then
         echo "ERROR: Jellyfin container is not running"
         return 1
     fi
@@ -86,7 +86,7 @@ function validate_jellyfin_media_group_access() {
 #   0 if valid, 1 if invalid
 function validate_jellyfin_can_read_media() {
     # Check Jellyfin container is running
-    if ! docker ps --format '{{.Names}}' | grep -q '^jellyfin$'; then
+    if ! grep -q '^jellyfin$' <<<"$(docker ps --format '{{.Names}}')"; then
         echo "ERROR: Jellyfin container is not running"
         return 1
     fi
