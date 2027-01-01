@@ -88,3 +88,8 @@ services:
       DATABASE_URL: "postgres://myapp:${MYAPP_DB_PASSWORD}@my-app-db:5432/myapp"
     memory_limit: "512M"
     cpu_limit: "1.0"
+
+  # Optional, for an app with a second container (docs/16):
+  #   command: [serve-api]      # instead of the image's own
+  #   routes:                   # on the service with the host name
+  #     - { path: /api/, service: web-api, port: 8080 }

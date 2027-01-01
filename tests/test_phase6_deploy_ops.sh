@@ -17,6 +17,7 @@ TMP_DIR=$(mktemp -d); trap 'rm -rf "$TMP_DIR"' EXIT
 SCRIPT_DIR="scripts/docker-helper"
 DATA_BASE="${TMP_DIR}/data"; COMPOSE_DIR="${TMP_DIR}/live"; SERVICES_CONFIG="${TMP_DIR}/services.yml"
 CALLS="${TMP_DIR}/calls"
+CADDYFILE="${TMP_DIR}/Caddyfile"
 mkdir -p "${TMP_DIR}/out" "$COMPOSE_DIR"
 
 cat > "$SERVICES_CONFIG" <<YML

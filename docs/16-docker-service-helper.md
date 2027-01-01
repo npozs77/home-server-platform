@@ -71,6 +71,8 @@ copy of the Caddyfile differs from the host file. It never restarts Caddy.
 | `depends_on` | no | — | start ordering for multi-container |
 | `extra_containers` | no | — | sidecars (db, backend) on the shared network; each takes image/env/volumes/healthcheck |
 | `harden` | no | `false` | `true` → `no-new-privileges` and all capabilities dropped, and `validate` checks the running container has both; try it per app |
+| `command` | no | image's own | list of plain words, e.g. `[serve, --quiet]` |
+| `routes` | no | — | `{path, service, port}` list: that path of this host name goes to another service, unchanged; see below |
 | `enabled` | no | `true` | `false` → `add`/`validate` skip, `list` shows "disabled" |
 | `backup.pre_command` | no | — | app-aware snapshot (e.g. `docker exec <c> pg_dump …`) run before rsync |
 | `backup.pre_command_output` | no | — | file (inside data dir) the pre_command writes to |
@@ -79,6 +81,27 @@ copy of the Caddyfile differs from the host file. It never restarts Caddy.
 Convention defaults always applied to generated compose: `restart: unless-stopped`,
 `container_name`, TZ from `foundation.env`, `homeserver` network, resource limits,
 and a data volume at `/mnt/data/services/{name}`.
+
+## An app with a second container
+
+Give each container its own service. The first keeps the host name and routes a path to the second;
+the second has `no_proxy: true` and no `port`, so it has no host name and publishes nothing.
+
+```yaml
+  web:
+    image: ghcr.io/owner/app:1.0.0
+    port: 8080
+    routes:
+      - { path: /api/, service: web-api, port: 8080 }
+  web-api:
+    image: ghcr.io/owner/app:1.0.0
+    command: [serve-api]
+    no_proxy: true
+```
+
+`add` the second service first, then the first. A route added to a running service takes effect with
+`update`. `validate` reports when the Caddy block differs from the routes, and for a container without a
+host name, whether its own health check passes.
 
 ## Example workflow — "I found a cool project on GitHub, how do I deploy it?"
 
