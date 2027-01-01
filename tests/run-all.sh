@@ -22,11 +22,14 @@ for f in "$(dirname "$0")"/test_*.sh "$(dirname "$0")"/../private/tests/test_*.s
         fi
     fi
 
-    if bash "$f" >/dev/null 2>&1; then
+    if out="$(bash "$f" 2>&1)"; then
         PASS=$((PASS+1))
     else
         FAIL=$((FAIL+1))
         FAILED+=("$name")
+        # Show which checks failed, so a failure seen only in CI can be read there
+        echo "--- ${name}"
+        { grep -E 'FAIL|✗' <<<"$out" || tail -n 20 <<<"$out"; } | head -n 40
     fi
 done
 
