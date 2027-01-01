@@ -34,7 +34,7 @@ echo "========================================"
 # Property 5: GitHub Actions steps use version tags
 # ============================================================
 echo ""
-echo "--- Property 5: Version-tagged actions ---"
+echo "--- Property 5: Actions pinned by commit ---"
 
 WORKFLOW_FILES=("$CI_YML" "$MIRROR_YML")
 
@@ -50,14 +50,14 @@ for wf in "${WORKFLOW_FILES[@]}"; do
 
     # Extract all uses: directives and check each has a version specifier
     while IFS= read -r line; do
-        action_ref=$(echo "$line" | sed 's/.*uses:[[:space:]]*//' | sed 's/[[:space:]]*#.*//')
+        action_ref=$(echo "$line" | sed 's/.*uses:[[:space:]]*//')
         TESTS_RUN=$((TESTS_RUN + 1))
 
-        # Check version part (after @) is a version tag like @v6 or @v2.3.8
-        if echo "$action_ref" | grep -qE '@v[0-9]'; then
-            print_pass "$wf_name: $action_ref uses version tag"
+        # A tag can be moved: require the full commit, with the version in a comment
+        if echo "$action_ref" | grep -qE '@[0-9a-f]{40} +# v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            print_pass "$wf_name: $action_ref is pinned by commit"
         else
-            print_fail "$wf_name: $action_ref missing version tag (expected @vN or @vN.N.N)"
+            print_fail "$wf_name: $action_ref not pinned (expected @<40-hex commit> # vN.N.N)"
         fi
     done < <(grep 'uses:' "$wf")
 done
