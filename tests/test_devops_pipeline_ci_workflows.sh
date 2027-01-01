@@ -86,6 +86,34 @@ else
     done
 fi
 
+# ============================================================
+# Gitleaks config comes from a secret, never from git
+# ============================================================
+echo ""
+echo "--- Gitleaks config ---"
+
+check() { # description, command...
+    local desc="$1"; shift
+    TESTS_RUN=$((TESTS_RUN + 1))
+    if "$@" >/dev/null 2>&1; then print_pass "$desc"; else print_fail "$desc"; fi
+}
+refused() { ! "$@"; }
+
+WRITER="${REPO_ROOT}/scripts/operations/write-gitleaks-config.sh"
+SANDBOX="$(mktemp -d)"
+trap 'rm -rf "$SANDBOX"' EXIT
+OUT="${SANDBOX}/gitleaks.toml"
+
+check "missing secret is refused" refused env -u GITLEAKS_CONFIG_TOML bash "$WRITER" "$OUT"
+check "empty secret is refused" refused env GITLEAKS_CONFIG_TOML="" bash "$WRITER" "$OUT"
+check "secret without rules is refused" refused env GITLEAKS_CONFIG_TOML="[extend]" bash "$WRITER" "$OUT"
+check "refused input writes no file" test ! -e "$OUT"
+check "config with rules is written" env GITLEAKS_CONFIG_TOML='[[rules]]' bash "$WRITER" "$OUT"
+check "written file holds the secret" grep -qxF '[[rules]]' "$OUT"
+check "CI writes the config before the scan" grep -q 'write-gitleaks-config.sh' "$CI_YML"
+check ".gitleaks.toml is not tracked" refused git -C "$REPO_ROOT" ls-files --error-unmatch .gitleaks.toml
+check ".gitleaks.toml is ignored" git -C "$REPO_ROOT" check-ignore -q .gitleaks.toml
+
 echo ""
 echo "========================================"
 echo "Properties 5 & 6 Summary"

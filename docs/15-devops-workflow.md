@@ -162,6 +162,17 @@ Run `make quality` before you push. On every pull request (not on each push to a
 3. Validate governance (script size limits)
 4. Gitleaks secret scan
 
+The scan's rules name real users and domains, so `.gitleaks.toml` is not tracked. CI writes it
+from the `GITLEAKS_CONFIG` secret and fails if the secret is missing or has no rules. Set it as
+an Actions secret and as a Dependabot secret, and again after every change to the file:
+
+```bash
+gh secret set GITLEAKS_CONFIG < .gitleaks.toml
+gh secret set GITLEAKS_CONFIG --app dependabot < .gitleaks.toml
+```
+
+Keep rule IDs neutral (`username-1`): reports and CI logs print them.
+
 ## CI Mirror
 
 On every push to `main` in the private repo:
