@@ -253,6 +253,15 @@ main() {
     check_executable_bits || true
     echo ""
 
+    # Risky grants need a recorded exception
+    print_header "Security Grants"
+    if bash "${SCRIPT_DIR}/check-security.sh" "$REPO_ROOT"; then
+        print_pass "Security grants"
+    else
+        print_fail "Security grants"
+    fi
+    echo ""
+
     # Summary
     print_header "Governance Validation Summary"
     echo ""
