@@ -65,7 +65,7 @@ copy of the Caddyfile differs from the host file. It never restarts Caddy.
 | `memory_limit` | no | `512M` | container memory cap |
 | `cpu_limit` | no | `1.0` | container CPU cap |
 | `healthcheck` | no | `curl -f http://localhost:{port}/` | verify the app's real endpoint |
-| `run_as` | no | data dir `chmod 777` | `"uid:gid"` — container user + data dir ownership (find via `docker exec <name> id`) |
+| `run_as` | no | data dir root-owned, `755` | `"uid:gid"` — container user + data dir ownership (find via `docker exec <name> id`) |
 | `depends_on` | no | — | start ordering for multi-container |
 | `extra_containers` | no | — | sidecars (db, backend) on the shared network; each takes image/env/volumes/healthcheck |
 | `enabled` | no | `true` | `false` → `add`/`validate` skip, `list` shows "disabled" |

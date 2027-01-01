@@ -290,11 +290,14 @@ create_data_directory() {
         local host_path="${vol%%:*}"
         [[ "$host_path" == "${data_dir}"* ]] && mkdir -p "$host_path"
     done < <(yq -r ".services.${svc}.volumes[]? // \"\"" "$SERVICES_CONFIG" | grep -v '^$')
-    # Set ownership: use run_as if specified, otherwise chmod 777 for any UID
+    # The folders are new and empty: do not let the caller's umask open them
+    chmod -R go-w "$data_dir"
+    # Set ownership: use run_as if specified, otherwise leave it to root (never world-writable)
     if [[ -n "$run_as" ]]; then
         chown -R "$run_as" "$data_dir"
     else
-        chmod 777 "$data_dir"
+        chmod 755 "$data_dir"
+        print_info "No run_as: ${data_dir} is writable by root only. If the container runs as another user, set run_as."
     fi
     print_success "Created data directory: ${data_dir}"
 }

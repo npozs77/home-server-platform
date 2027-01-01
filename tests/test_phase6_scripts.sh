@@ -187,12 +187,12 @@ echo ""
 echo "Test 15: Issue #7 fixes — code-level verification"
 echo "----------------------------------------"
 
-# Data dir uses chmod 777 (not root:root)
+# Data dir is never world-writable (behaviour: test_phase6_data_dir.sh)
 TESTS_RUN=$((TESTS_RUN + 1))
-if grep -q 'chmod 777' scripts/docker-helper/lib/service-ops.sh && ! grep -q 'chown root:root' scripts/docker-helper/lib/service-ops.sh; then
-    print_pass "Data dir uses chmod 777, no chown root:root"
+if ! grep -qE 'chmod (-R )?(0?777|o\+w|a\+w)' scripts/docker-helper/lib/service-ops.sh; then
+    print_pass "Helper sets no world-writable mode"
 else
-    print_fail "Data dir should use chmod 777 without chown root:root"
+    print_fail "Helper must not make folders world-writable"
 fi
 
 # Idempotent add — conflict check skips when compose file exists

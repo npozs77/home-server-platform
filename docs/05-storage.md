@@ -238,7 +238,7 @@ Data storage organization across two LUKS-encrypted partitions:
 
 ### /mnt/data/services/{service-name}/ (Phase 6 — helper-managed)
 - **Purpose**: Persistent data for any service deployed via the docker service helper (see `docs/16-docker-service-helper.md`)
-- **Permissions**: `run_as` UID:GID if set in the service definition, otherwise 777 (any UID can write)
+- **Permissions**: `run_as` UID:GID if set in the service definition, otherwise root-owned 755 (only a container running as root can write)
 - **Access**: the service's container (read-write)
 - **Created**: automatically on `docker-service-helper.sh add <name>` (one directory per service)
 - **Docker Mount**: mounted into the container per the generated compose file
