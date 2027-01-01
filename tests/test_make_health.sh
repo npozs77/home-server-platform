@@ -37,7 +37,7 @@ said() { grep -q -- "$1" "$OUT"; }
 last_is_validate() { tail -n 1 "$LOG" | grep -q 'hs-status validate$'; }
 
 check "health passes" run health
-check "  through the status key" logged "ssh -o BatchMode=yes hs-status validate"
+check "  through the status key" logged "ssh -o BatchMode=yes -- hs-status validate"
 check "  never the full login" not_logged "homeserver"
 check "health fails when a check fails" fails health VALIDATE_RC=1
 check "health fails without the alias" fails health STUB_HOSTNAME=hs-status

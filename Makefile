@@ -118,7 +118,7 @@ ifeq ($(ON_SERVER),1)
   run_health = sudo bash $(SERVER_DIR)/scripts/operations/validate-all.sh
 else
   status_alias = [ "$$(ssh -G $(STATUS_HOST) | awk '$$1 == "hostname" {print $$2}')" != "$(STATUS_HOST)" ]
-  run_health = ssh -o BatchMode=yes $(STATUS_HOST) validate
+  run_health = ssh -o BatchMode=yes -- $(STATUS_HOST) validate
 endif
 
 # A failed check is reported; it does not undo the deploy
