@@ -22,6 +22,8 @@ backup registration following server conventions.
 | `stop <name>` / `start <name>` | Stop/start container(s), preserving config |
 | `lint` | Validate `services.yml` syntax + schema |
 | `backup <name>` | Run the generated backup script for a service |
+| `render <name> <folder> [<services.yml>]` | Write the compose file and its resolved form into a folder; applies nothing. The output can hold secrets |
+| `apply <name> <compose file>` | Install a rendered file and force-recreate. Adds a DNS record or Caddy entry only if missing; `update` refreshes both |
 
 ```bash
 docker-service-helper.sh add vocabgen --dry-run
@@ -68,6 +70,7 @@ copy of the Caddyfile differs from the host file. It never restarts Caddy.
 | `run_as` | no | data dir root-owned, `755` | `"uid:gid"` — container user + data dir ownership (find via `docker exec <name> id`) |
 | `depends_on` | no | — | start ordering for multi-container |
 | `extra_containers` | no | — | sidecars (db, backend) on the shared network; each takes image/env/volumes/healthcheck |
+| `harden` | no | `false` | `true` → `no-new-privileges` and all capabilities dropped; try it per app |
 | `enabled` | no | `true` | `false` → `add`/`validate` skip, `list` shows "disabled" |
 | `backup.pre_command` | no | — | app-aware snapshot (e.g. `docker exec <c> pg_dump …`) run before rsync |
 | `backup.pre_command_output` | no | — | file (inside data dir) the pre_command writes to |

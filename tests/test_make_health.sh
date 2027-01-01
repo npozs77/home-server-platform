@@ -53,4 +53,17 @@ for target in deploy deploy-force; do
     check "  and says it skipped" said "Health checks skipped"
 done
 
+check "validate uses the status key" run validate
+check "  never the full login" not_logged "homeserver"
+check "validate DETAIL=1 uses the full login" run validate DETAIL=1
+check "  with sudo" logged "homeserver.*sudo bash scripts/operations/validate-all.sh"
+check "validate PHASE=2 uses the full login" run validate PHASE=2
+check "  for that phase" logged "validate-all.sh --phase 2"
+check "validate without the alias uses the full login" run validate STUB_HOSTNAME=hs-status
+check "  with sudo" logged "homeserver.*sudo bash"
+check "server-status uses the status key" run server-status
+check "  asks for the checkout" logged "hs-status checkout"
+check "server-status without the alias uses the full login" run server-status STUB_HOSTNAME=hs-status
+check "  with git" logged "homeserver.*git status -sb"
+
 [[ $FAILS -eq 0 ]]

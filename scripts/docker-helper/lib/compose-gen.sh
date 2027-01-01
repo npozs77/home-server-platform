@@ -62,6 +62,11 @@ EOF
         echo "    user: \"${run_as}\"" >> "$tmp"
     fi
 
+    # Hardening, opted into per service (harden: true)
+    if [[ "$(yq -r "${s}.harden // false" "$cfg")" == "true" ]]; then
+        printf '    security_opt:\n      - no-new-privileges:true\n    cap_drop:\n      - ALL\n' >> "$tmp"
+    fi
+
     # Environment (TZ always included)
     echo "    environment:" >> "$tmp"
     echo "      TZ: \"${tz}\"" >> "$tmp"

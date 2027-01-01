@@ -673,6 +673,8 @@ Commands:
   start     <name>                             Start container(s)
   lint                                         Validate services.yml schema
   backup    <name>                             Run backup for a service
+  render    <name> <folder> [<services.yml>]   Write the compose file aside, apply nothing
+  apply     <name> <compose file>              Install a rendered file and recreate
 
 Examples:
   docker-service-helper.sh add vocabgen
