@@ -15,6 +15,7 @@ DRY_RUN_FLAG=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UTILS_DIR="${SCRIPT_DIR}/../operations/utils"
 source "${UTILS_DIR}/log-utils.sh"
+source "${UTILS_DIR}/backup-extra.sh"
 
 # Load only foundation.env and services.env (backup scripts do not need secrets.env)
 [[ -f /opt/homeserver/configs/foundation.env ]] && source /opt/homeserver/configs/foundation.env
@@ -86,6 +87,12 @@ if [[ -d /etc/proton-mail-utils ]]; then
     fi
 else
     log_msg "WARN" "$SCRIPT_NAME" "/etc/proton-mail-utils/ not found — skipping (pmu not installed?)"
+fi
+
+# Paths that installed tools list for backup (server-only configuration)
+if ! backup_extra /etc/homeserver-backup.d "${BACKUP_DEST}/extra"; then
+    log_msg "ERROR" "$SCRIPT_NAME" "Backup of listed paths failed"
+    FAILURES=$((FAILURES + 1))
 fi
 
 # Copy system files
