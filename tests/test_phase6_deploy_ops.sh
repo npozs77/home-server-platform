@@ -86,5 +86,26 @@ touch "${TMP_DIR}/has_dns" "${TMP_DIR}/has_caddy"
 cmd_apply apply hard "$RENDERED" >/dev/null
 check "existing entries are left alone" uncalled "^add_\|^remove_"
 
+echo "validate"
+print_success() { echo "✓ $1"; }; print_error() { echo "✗ $1"; }
+dig() { :; }; curl() { :; }
+INTERNAL_SUBDOMAIN=home.test; SERVER_IP=192.0.2.1
+# hardening <service> <what docker inspect answers> — the line validate prints for it
+hardening() {
+    local answer="$2"
+    docker() { case "$*" in *SecurityOpt*) echo "$answer" ;; *) echo true ;; esac; }
+    validate_service "$1" | grep 'Hardened'
+}
+is_line() { [[ "$(hardening hard "$2")" == "$1 Hardened: no-new-privileges, all capabilities dropped" ]]; }
+
+check "a hardened container passes" is_line ✓ "[no-new-privileges:true] [ALL]"
+check "other security options do not matter" is_line ✓ "[apparmor=x no-new-privileges:true] [ALL]"
+check "no settings at all fails" is_line ✗ "[] []"
+check "missing no-new-privileges fails" is_line ✗ "[] [ALL]"
+check "no-new-privileges:false fails" is_line ✗ "[no-new-privileges:false] [ALL]"
+check "only some capabilities dropped fails" is_line ✗ "[no-new-privileges:true] [NET_RAW]"
+check "a missing container fails" is_line ✗ ""
+check "no line without harden" test -z "$(hardening plain "[] []")"
+
 echo "Passed: ${PASSED}  Failed: ${FAILED}"
 [[ $FAILED -eq 0 ]]
