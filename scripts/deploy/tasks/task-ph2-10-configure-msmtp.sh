@@ -84,7 +84,9 @@ print_success "Created /etc/msmtprc (600 permissions)"
 
 # Create log file
 touch /var/log/msmtp.log
-chmod 666 /var/log/msmtp.log
+# root and the admin account send mail; others have no reason to write here
+chown root:adm /var/log/msmtp.log
+chmod 660 /var/log/msmtp.log
 print_success "Created /var/log/msmtp.log"
 
 print_success "Task complete"

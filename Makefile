@@ -18,6 +18,8 @@
 # To change the default permanently, edit this line manually. There is no env
 # file for this on the dev machine — the SSH alias lives in ~/.ssh/config.
 SERVER ?= homeserver
+# Optional SSH alias whose key can only read status; used for the health checks.
+STATUS_HOST ?= hs-status
 BRANCH ?= main
 PHASE ?=
 SERVICE ?=
@@ -100,12 +102,34 @@ mirror-check: ## Dry-run the public-mirror filter locally and prove no private c
 # Server operations — location-aware (local on server, ssh from dev machine)
 # ============================================================================
 .PHONY: deploy
-deploy: ## Converge the server to origin/$(BRANCH) (fetch + reset --hard)
+deploy: ## Converge the server to origin/$(BRANCH) (fetch + reset --hard), then health checks
 	$(call srun,bash scripts/operations/utils/deploy-update.sh $(BRANCH))
+	$(after_deploy)
 
 .PHONY: deploy-force
 deploy-force: ## Same as deploy, but approve discarding server-side local changes
 	$(call srun,bash scripts/operations/utils/deploy-update.sh $(BRANCH) --force)
+	$(after_deploy)
+
+# On the server the checks run with sudo. Elsewhere they run through the status
+# key; `ssh -G` echoes the alias back as the host name when it is not configured.
+ifeq ($(ON_SERVER),1)
+  status_alias = true
+  run_health = sudo bash $(SERVER_DIR)/scripts/operations/validate-all.sh
+else
+  status_alias = [ "$$(ssh -G $(STATUS_HOST) | awk '$$1 == "hostname" {print $$2}')" != "$(STATUS_HOST)" ]
+  run_health = ssh -o BatchMode=yes -- $(STATUS_HOST) validate
+endif
+
+# A failed check is reported; it does not undo the deploy
+after_deploy = @if $(status_alias); then $(run_health) \
+	|| { echo "✗ Deployed, but a health check failed or could not run." >&2; exit 1; }; \
+	else echo "Health checks skipped: no SSH alias '$(STATUS_HOST)'."; fi
+
+.PHONY: health
+health: ## Run the server's health checks (read-only)
+	@$(status_alias) || { echo "No SSH alias '$(STATUS_HOST)' (set STATUS_HOST)." >&2; exit 1; }
+	$(run_health)
 
 .PHONY: server-status
 server-status: ## Show the server's current branch, HEAD, and working-tree status

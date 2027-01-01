@@ -125,7 +125,7 @@ esac
 # Create/update Samba user (idempotent)
 # Check if Samba user actually exists in container (not just Linux user)
 SAMBA_USER_EXISTS=false
-if docker exec "$SAMBA_CONTAINER" pdbedit -L | grep -q "^${USERNAME}:"; then
+if grep -q "^${USERNAME}:" <<<"$(docker exec "$SAMBA_CONTAINER" pdbedit -L)"; then
     SAMBA_USER_EXISTS=true
 fi
 

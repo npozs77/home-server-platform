@@ -33,7 +33,7 @@ validate_startup_page_file() {
 validate_caddy_pages_volume() {
     if ! command -v docker &>/dev/null || ! docker ps &>/dev/null 2>&1; then
         print_info "Docker not available — skipping volume check"; return 0; fi
-    if ! docker ps | grep -q caddy; then
+    if ! grep -q caddy <<<"$(docker ps)"; then
         print_info "Caddy container not running — skipping volume check"; return 0; fi
     local mi; mi=$(docker inspect caddy \
         --format='{{range .Mounts}}{{if eq .Destination "/srv/pages"}}{{.Source}}->{{.Destination}}({{.Mode}}){{end}}{{end}}' 2>/dev/null)

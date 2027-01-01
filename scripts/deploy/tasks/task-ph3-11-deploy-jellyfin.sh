@@ -62,11 +62,11 @@ done
 COMPOSE+=(-f configs/docker-compose/jellyfin.yml)
 
 # Check idempotency
-if docker ps -a --format '{{.Names}}' | grep -q '^jellyfin$'; then
+if grep -q '^jellyfin$' <<<"$(docker ps -a --format '{{.Names}}')"; then
     print_info "Jellyfin container already exists"
     
     # Check if running
-    if docker ps --format '{{.Names}}' | grep -q '^jellyfin$'; then
+    if grep -q '^jellyfin$' <<<"$(docker ps --format '{{.Names}}')"; then
         print_info "Jellyfin container is already running"
         if [[ "$DRY_RUN" == false ]]; then
             print_info "Restarting Jellyfin container to apply any configuration changes..."
@@ -98,7 +98,7 @@ else
     # Wait for container to be healthy (max 30 seconds)
     print_info "Waiting for Jellyfin container to start..."
     for i in {1..30}; do
-        if docker ps --format '{{.Names}}' | grep -q '^jellyfin$'; then
+        if grep -q '^jellyfin$' <<<"$(docker ps --format '{{.Names}}')"; then
             print_success "Jellyfin container is running"
             break
         fi
@@ -106,7 +106,7 @@ else
     done
     
     # Verify container is running
-    if ! docker ps --format '{{.Names}}' | grep -q '^jellyfin$'; then
+    if ! grep -q '^jellyfin$' <<<"$(docker ps --format '{{.Names}}')"; then
         print_error "Jellyfin container failed to start"
         print_error "Check logs: docker logs jellyfin"
         exit 1

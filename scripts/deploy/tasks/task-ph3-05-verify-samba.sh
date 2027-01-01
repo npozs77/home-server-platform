@@ -27,7 +27,7 @@ DRY_RUN=false
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=true
 
 # Validate prerequisites
-if ! docker ps --format '{{.Names}}' | grep -q '^samba$'; then
+if ! grep -q '^samba$' <<<"$(docker ps --format '{{.Names}}')"; then
     echo "Error: Samba container not running - run task 3.2 first" >&2
     exit 1
 fi

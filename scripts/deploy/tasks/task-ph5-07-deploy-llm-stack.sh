@@ -183,7 +183,7 @@ else
     # Verify all containers running
     print_info "Verifying all LLM containers are running..."
     for container in "${LLM_CONTAINERS[@]}"; do
-        if ! docker ps --format '{{.Names}}' | grep -q "^${container}$"; then
+        if ! grep -q "^${container}$" <<<"$(docker ps --format '{{.Names}}')"; then
             print_error "Container $container is not running"
             exit 1
         fi

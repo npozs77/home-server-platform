@@ -39,7 +39,7 @@ check_docker_container() {
     fi
     
     # Check if container exists and is running
-    if ! docker ps --format '{{.Names}}' | grep -q "^${container_name}$"; then
+    if ! grep -q "^${container_name}$" <<<"$(docker ps --format '{{.Names}}')"; then
         return 1
     fi
     

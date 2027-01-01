@@ -80,7 +80,7 @@ cat > /etc/logrotate.d/msmtp << 'EOF'
     notifempty
     compress
     delaycompress
-    create 666 root root
+    create 660 root adm
 }
 EOF
 print_success "Created /etc/logrotate.d/msmtp"

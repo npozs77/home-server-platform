@@ -47,7 +47,7 @@ fi
 print_info "Validating prerequisites..."
 
 # Check Pi-hole is running
-if ! docker ps --format '{{.Names}}' | grep -q '^pihole$'; then
+if ! grep -q '^pihole$' <<<"$(docker ps --format '{{.Names}}')"; then
     print_error "Pi-hole container is not running (should be deployed in Phase 2)"
     exit 3
 fi
