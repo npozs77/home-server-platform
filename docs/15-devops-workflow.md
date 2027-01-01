@@ -68,6 +68,19 @@ approve removal (interactive confirmation, or `--force` for automation).
 
 The server has a read-only deploy key — it can fetch/pull but never push.
 
+### From a dev machine
+
+```bash
+make deploy                        # server to origin/main, then health checks
+make deploy BRANCH=dev/my-feature  # the same for a pushed branch
+make health                        # health checks only
+```
+
+After deploying, `make deploy` and `make deploy-force` run `validate-all.sh`: through the read-only SSH alias
+`STATUS_HOST` (default `hs-status`), or with `sudo` when run on the server. A failed check makes the command
+exit non-zero, and the deploy stays in place. Without the alias the checks are skipped, with a message.
+See `docs/14-e2e-validation.md`.
+
 ## Branch-Based Testing on Server
 
 `deploy-update.sh` accepts an optional branch argument, so you can test WIP features on the server before merging to main.

@@ -6,7 +6,7 @@
 
 ## Purpose
 
-Single executable that runs all phase validations (1-4) without opening individual deployment scripts. Use cases:
+Single executable that runs all phase validations (1-6) without opening individual deployment scripts. Use cases:
 - Post-deployment regression check
 - Regular health check (cron or manual)
 - Future alerting integration (JSON output)
@@ -30,6 +30,17 @@ sudo ./scripts/operations/validate-all.sh --quiet
 sudo ./scripts/operations/validate-all.sh --phase 3 --quiet
 ```
 
+## From the repository
+
+| Command | Runs as | Shows |
+|---|---|---|
+| `make health` | From a dev machine, a read-only SSH alias (`STATUS_HOST`, default `hs-status`); on the server, `sudo` | Through the alias: check names and PASS/FAIL only |
+| `make validate [PHASE=N]` | The full login with `sudo` | Also why a check failed; can run one phase |
+
+Use `make health` for routine checks and `make validate` to look into a failure. The alias is optional and
+not part of this repository's setup: its key may only run read-only requests. Without it, `make health` stops
+with a message. `make deploy` runs the same checks after deploying.
+
 ## Exit Codes
 
 | Code | Meaning |
@@ -46,8 +57,10 @@ sudo ./scripts/operations/validate-all.sh --phase 3 --quiet
 | 2 | Infrastructure | Data dirs, Caddy, CA cert, Pi-hole, DNS, SMTP, Netdata, Logrotate |
 | 3 | Core Services | Samba, Folders, Shares, Recycle bin, User scripts, Jellyfin, DNS, Git |
 | 4 | Photo Management | Immich dirs, Containers, Caddy, DNS, HTTPS, Libraries, Backup, Version, Secrets |
+| 5 | Wiki & LLM | Wiki and LLM dirs, Compose files, Containers, Caddy, DNS, HTTPS, Model, Backup, RAG sync |
+| 6 | Docker Helper | yq, Network, services.yml, Lint, Container, Data dir, Caddy, DNS, HTTPS, Backup |
 
-Total: 55 checks across 4 phases.
+Total on 2027-01-01: 88 checks across 6 phases.
 
 ## Parity with Deployment Scripts
 
