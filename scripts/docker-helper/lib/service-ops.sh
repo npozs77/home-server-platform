@@ -74,6 +74,7 @@ validate_service_definition() {
         print_error "Service '${svc}' has invalid visibility '${vis}' — must be 'public' or 'private'"
         return "$_SO_ERR_VALIDATION"
     fi
+    _so_valid_command "$svc" && _so_valid_routes "$svc" || return "$_SO_ERR_VALIDATION"
     # Container name conflict (dynamic check — skip if helper-managed for idempotency)
     if grep -qx "$svc" <<<"$(docker ps -a --format '{{.Names}}' 2>/dev/null)"; then
         if [[ ! -f "${COMPOSE_DIR}/${svc}/docker-compose.yml" ]]; then
@@ -82,6 +83,42 @@ validate_service_definition() {
         fi
     fi
     return 0
+}
+
+# command: a list of plain words. No '$': compose would fill in secrets
+_so_valid_command() {
+    local svc="$1" word
+    [[ "$(yq -r ".services.${svc}.command | type" "$SERVICES_CONFIG")" == "!!null" ]] && return 0
+    if [[ "$(yq -r ".services.${svc}.command | type" "$SERVICES_CONFIG")" != "!!seq" ]]; then
+        print_error "Service '${svc}': 'command' must be a list"; return 1
+    fi
+    while IFS= read -r word; do
+        [[ "$word" =~ ^[A-Za-z0-9._/=:@,-]+$ ]] || { print_error "Service '${svc}': 'command' has a word with other characters than A-Za-z0-9._/=:@,-"; return 1; }
+    done < <(yq -r ".services.${svc}.command[]" "$SERVICES_CONFIG")
+}
+
+# routes: paths of this service's host name that go to another service. The values are
+# written into the Caddyfile, so each one is matched strictly
+_so_valid_routes() {
+    local svc="$1" i count path to port seen=" "
+    local r=".services.${svc}.routes"
+    [[ "$(yq -r "${r} | type" "$SERVICES_CONFIG")" == "!!null" ]] && return 0
+    [[ "$(yq -r "${r} | type" "$SERVICES_CONFIG")" == "!!seq" ]] || { print_error "Service '${svc}': 'routes' must be a list"; return 1; }
+    [[ "$(yq -r ".services.${svc}.no_proxy // false" "$SERVICES_CONFIG")" != "true" ]] || { print_error "Service '${svc}': 'routes' needs a host name, so not with no_proxy"; return 1; }
+    count=$(yq -r "${r} | length" "$SERVICES_CONFIG")
+    for ((i = 0; i < count; i++)); do
+        [[ "$(yq -r "${r}[${i}] | keys | sort | join(\",\")" "$SERVICES_CONFIG")" == "path,port,service" ]] || { print_error "Service '${svc}': a route has exactly path, service and port"; return 1; }
+        path=$(yq -r "${r}[${i}].path" "$SERVICES_CONFIG")
+        to=$(yq -r "${r}[${i}].service" "$SERVICES_CONFIG")
+        port=$(yq -r "${r}[${i}].port" "$SERVICES_CONFIG")
+        [[ "$path" =~ ^(/[a-z0-9]([a-z0-9-]*[a-z0-9])?)+/$ && "$path" != *$'\n'* ]] || { print_error "Service '${svc}': route path must look like /name/"; return 1; }
+        [[ "$seen" != *" ${path} "* ]] || { print_error "Service '${svc}': route path ${path} is used twice"; return 1; }
+        seen+="${path} "
+        [[ "$to" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ && "$to" != "$svc" ]] \
+            && [[ "$(yq -r ".services | has(\"${to}\")" "$SERVICES_CONFIG")" == "true" ]] \
+            || { print_error "Service '${svc}': route ${path} must name another service in services.yml"; return 1; }
+        [[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 )) || { print_error "Service '${svc}': route ${path} needs a port (1-65535)"; return 1; }
+    done
 }
 
 # List all service names from services.yml
@@ -130,6 +167,43 @@ _caddy_apply_or_revert() {
     print_error "Reverted Caddyfile"; return "$_SO_ERR_GENERAL"
 }
 
+# Number of routes. 0 unless yq answers with a number: anything else in an arithmetic
+# test would end the script
+_so_routes_count() {
+    local n
+    n=$(yq -r ".services.${1}.routes | length" "$SERVICES_CONFIG" 2>/dev/null) || n=0
+    [[ "$n" =~ ^[0-9]+$ ]] || n=0
+    echo "$n"
+}
+
+# True if the service's Caddy block has a path of its own
+_caddy_has_paths() { sed -n "/^# BEGIN helper:${1}\$/,/^# END helper:${1}\$/p" "$CADDYFILE" 2>/dev/null | grep -q '^    handle /'; }
+
+# _caddy_proxy <service> <port> — the proxy part of a site block. With routes, each path
+# goes to its own service, unchanged, and everything else to this one
+_caddy_proxy() {
+    local svc="$1" port="$2" i count path to to_port
+    count=$(_so_routes_count "$svc")
+    if [[ "$count" -eq 0 ]]; then
+        printf '    reverse_proxy %s:%s\n' "$svc" "$port"; return 0
+    fi
+    for ((i = 0; i < count; i++)); do
+        path=$(yq -r ".services.${svc}.routes[${i}].path" "$SERVICES_CONFIG")
+        to=$(yq -r ".services.${svc}.routes[${i}].service" "$SERVICES_CONFIG")
+        to_port=$(yq -r ".services.${svc}.routes[${i}].port" "$SERVICES_CONFIG")
+        printf '    handle %s* {\n        reverse_proxy %s:%s\n    }\n' "$path" "$to" "$to_port"
+    done
+    printf '    handle {\n        reverse_proxy %s:%s\n    }\n' "$svc" "$port"
+}
+
+# True if the service's Caddy block proxies exactly as its definition says
+_caddy_routes_current() {
+    local svc="$1" port="$2" block
+    block=$(sed -n "/^# BEGIN helper:${svc}\$/,/^# END helper:${svc}\$/p" "$CADDYFILE")
+    [[ "$block" == *"$(_caddy_proxy "$svc" "$port")"* ]] \
+        && [[ "$(grep -c '^    handle /' <<<"$block")" == "$(_so_routes_count "$svc")" ]]
+}
+
 add_caddy_entry() {
     local svc="$1" subdomain="$2" port="$3" dry_run="${4:-false}"
     if caddy_entry_exists "$svc"; then
@@ -143,6 +217,13 @@ add_caddy_entry() {
         -e "s|{{INTERNAL_SUBDOMAIN}}|${INTERNAL_SUBDOMAIN}|g" \
         -e "s|{{CONTAINER_NAME}}|${svc}|g" -e "s|{{PORT}}|${port}|g" \
         "${SCRIPT_DIR}/templates/caddy-block.template")
+    # With routes, the one proxy line becomes a block per path
+    if [[ "$(_so_routes_count "$svc")" -gt 0 ]]; then
+        local line="    reverse_proxy ${svc}:${port}" proxy
+        proxy=$(_caddy_proxy "$svc" "$port")
+        # Not ${block/...}: bash 3.2 would keep the quotes of a quoted replacement
+        block="${block%%"$line"*}${proxy}${block#*"$line"}"
+    fi
     if [[ "$dry_run" == "true" ]]; then
         print_info "[dry-run] Would add Caddy entry for ${fqdn}"; return 0
     fi
@@ -366,6 +447,13 @@ validate_service() {
         _check "DNS resolves ${fqdn}" "dig +short '@127.0.0.1' '${fqdn}' | grep -q '${SERVER_IP}'"
         _check "Caddy entry exists and Caddyfile is current" "caddy_entry_exists '${svc}' && caddy_in_sync"
         _check "HTTPS accessible" "curl -sk -o /dev/null -w '%{http_code}' --resolve '${fqdn}:443:${SERVER_IP}' 'https://${fqdn}' | grep -qE '^(200|30[12378])'"
+    fi
+    if [[ "$no_proxy" != "true" ]] && { [[ "$(_so_routes_count "$svc")" -gt 0 ]] || _caddy_has_paths "$svc"; }; then
+        _check "Caddy routes match the definition" "_caddy_routes_current '${svc}' '$(_so_field "$svc" "port")'"
+    fi
+    # Without a host name there is no HTTPS check: ask the container's own health check
+    if [[ "$no_proxy" == "true" ]] && docker inspect -f '{{if .State.Health}}yes{{end}}' "$svc" 2>/dev/null | grep -q yes; then
+        _check "Container reports healthy" "docker inspect -f '{{.State.Health.Status}}' '${svc}' | grep -qx healthy"
     fi
     echo "${passed} / ${total} checks passed"
     [[ "$passed" -eq "$total" ]]

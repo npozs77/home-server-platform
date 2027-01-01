@@ -62,6 +62,11 @@ EOF
         echo "    user: \"${run_as}\"" >> "$tmp"
     fi
 
+    # Start command instead of the image's own (lint restricts the words)
+    if [[ "$(yq -r "${s}.command | length" "$cfg")" -gt 0 ]]; then
+        echo "    command: $(yq -o=json -I=0 "${s}.command" "$cfg")" >> "$tmp"
+    fi
+
     # Hardening, opted into per service (harden: true)
     if [[ "$(yq -r "${s}.harden // false" "$cfg")" == "true" ]]; then
         printf '    security_opt:\n      - no-new-privileges:true\n    cap_drop:\n      - ALL\n' >> "$tmp"
