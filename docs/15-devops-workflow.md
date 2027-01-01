@@ -155,7 +155,7 @@ The drift check script (`scripts/operations/monitoring/check-drift.sh`) detects 
 
 ## CI Pipeline
 
-On every push to any branch:
+Run `make quality` before you push. On every pull request (not on each push to a branch without one):
 
 1. Run CI-safe tests (`bash tests/run-all.sh --ci`)
 2. Shellcheck lint all `.sh` files (`shellcheck -S warning`)
@@ -166,7 +166,7 @@ On every push to any branch:
 
 On every push to `main` in the private repo:
 
-1. CI runs tests and governance validation
+1. The mirror workflow runs the CI-safe tests
 2. If CI passes, mirror workflow strips private-only files from entire history
 3. Sanitized content is force-pushed to public repo
 

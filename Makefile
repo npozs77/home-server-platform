@@ -115,10 +115,12 @@ deploy-force: ## Same as deploy, but approve discarding server-side local change
 # key; `ssh -G` echoes the alias back as the host name when it is not configured.
 ifeq ($(ON_SERVER),1)
   status_alias = true
+  use_key = false
   run_health = sudo bash $(SERVER_DIR)/scripts/operations/validate-all.sh
 else
   status_alias = [ "$$(ssh -G $(STATUS_HOST) | awk '$$1 == "hostname" {print $$2}')" != "$(STATUS_HOST)" ]
   run_health = ssh -o BatchMode=yes -- $(STATUS_HOST) validate
+  use_key = $(status_alias)
 endif
 
 # A failed check is reported; it does not undo the deploy
@@ -132,12 +134,14 @@ health: ## Run the server's health checks (read-only)
 	$(run_health)
 
 .PHONY: server-status
-server-status: ## Show the server's current branch, HEAD, and working-tree status
-	$(call srun,git status -sb)
+server-status: ## Show the server's branch, commit and number of changed files
+	@if $(use_key); then ssh -o BatchMode=yes -- $(STATUS_HOST) checkout; \
+	else $(call srun,git status -sb); fi
 
 .PHONY: validate
-validate: ## Run server phase validation (all phases, or one with PHASE=N)
-	$(call srun,sudo bash scripts/operations/validate-all.sh $(if $(PHASE),--phase $(PHASE),))
+validate: ## Run server validation (PASS/FAIL; DETAIL=1 or PHASE=N says why, full login)
+	@if [ -z "$(PHASE)$(DETAIL)" ] && $(use_key); then $(run_health); \
+	else $(call srun,sudo bash scripts/operations/validate-all.sh $(if $(PHASE),--phase $(PHASE),)); fi
 
 .PHONY: update-core
 update-core: ## Update a core service (SERVICE=wiki|immich|ollama|jellyfin; +ARGS="--dry-run")

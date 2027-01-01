@@ -35,9 +35,11 @@ sudo ./scripts/operations/validate-all.sh --phase 3 --quiet
 | Command | Runs as | Shows |
 |---|---|---|
 | `make health` | From a dev machine, a read-only SSH alias (`STATUS_HOST`, default `hs-status`); on the server, `sudo` | Through the alias: check names and PASS/FAIL only |
-| `make validate [PHASE=N]` | The full login with `sudo` | Also why a check failed; can run one phase |
+| `make validate` | As `make health`; without the alias, the full login | The same as `make health` with the alias |
+| `make validate DETAIL=1` or `PHASE=N` | The full login with `sudo` | Also why a check failed; can run one phase |
+| `make server-status` | The alias; without it, the full login | Branch, commit and number of changed files (names only with the full login) |
 
-Use `make health` for routine checks and `make validate` to look into a failure. The alias is optional and
+Use `make health` for routine checks and `make validate DETAIL=1` to look into a failure. The alias is optional and
 not part of this repository's setup: its key may only run read-only requests. Without it, `make health` stops
 with a message. `make deploy` runs the same checks after deploying.
 

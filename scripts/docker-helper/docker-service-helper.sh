@@ -99,6 +99,13 @@ else
     exit 1
 fi
 
+if [[ -f "${LIB_DIR}/deploy-ops.sh" ]]; then
+    source "${LIB_DIR}/deploy-ops.sh"
+else
+    print_error "deploy-ops.sh not found at ${LIB_DIR}/deploy-ops.sh"
+    exit 1
+fi
+
 # ---------------------------------------------------------------------------
 # Preflight checks
 # ---------------------------------------------------------------------------
@@ -144,6 +151,8 @@ main() {
         stop)     cmd_stop "$@" ;;
         start)    cmd_start "$@" ;;
         backup)   cmd_backup "$@" ;;
+        render)   cmd_render "$@" ;;
+        apply)    cmd_apply "$@" ;;
         *)        show_usage ;;
     esac
 }
