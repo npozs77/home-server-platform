@@ -356,6 +356,11 @@ validate_service() {
     _check "Container '${svc}' running" "docker inspect -f '{{.State.Running}}' '${svc}' | grep -q true"
     _check "Data directory exists" "test -d '${data_dir}'"
     _check "Compose file exists" "test -f '${compose}'"
+    # The running container, not the compose file: it may predate the setting
+    if [[ "$(yq -r ".services.${svc}.harden // false" "$SERVICES_CONFIG")" == "true" ]]; then
+        _check "Hardened: no-new-privileges, all capabilities dropped" \
+            "docker inspect -f '{{.HostConfig.SecurityOpt}} {{.HostConfig.CapDrop}}' '${svc}' | grep -qE '[[ ]no-new-privileges(:true)?[] ].*\\[ALL\\]\$'"
+    fi
     if [[ "$no_proxy" != "true" ]]; then
         local fqdn="${subdomain}.${INTERNAL_SUBDOMAIN}"
         _check "DNS resolves ${fqdn}" "dig +short '@127.0.0.1' '${fqdn}' | grep -q '${SERVER_IP}'"
