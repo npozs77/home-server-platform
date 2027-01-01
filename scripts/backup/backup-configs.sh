@@ -15,7 +15,7 @@ DRY_RUN_FLAG=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UTILS_DIR="${SCRIPT_DIR}/../operations/utils"
 source "${UTILS_DIR}/log-utils.sh"
-source "${UTILS_DIR}/backup-extra.sh"
+source "${UTILS_DIR}/backup-listed-paths.sh"
 
 # Load only foundation.env and services.env (backup scripts do not need secrets.env)
 [[ -f /opt/homeserver/configs/foundation.env ]] && source /opt/homeserver/configs/foundation.env
@@ -90,7 +90,7 @@ else
 fi
 
 # Paths that installed tools list for backup (server-only configuration)
-if ! backup_extra /etc/homeserver-backup.d "${BACKUP_DEST}/extra"; then
+if ! backup_listed_paths /etc/homeserver-backup.d "${BACKUP_DEST}"; then
     log_msg "ERROR" "$SCRIPT_NAME" "Backup of listed paths failed"
     FAILURES=$((FAILURES + 1))
 fi
