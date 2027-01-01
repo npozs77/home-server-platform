@@ -7,7 +7,7 @@
 #
 # Optional fields:
 #   run_as: "uid:gid"  — Container user + data dir ownership (find with: docker exec <name> id)
-#                         If omitted, data dir gets chmod 777 (any UID can write)
+#                         If omitted, data dir is root-owned 755: set it for a non-root container
 
 services:
   # Image-based, proxied, public visibility

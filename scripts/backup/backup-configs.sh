@@ -22,6 +22,8 @@ source "${UTILS_DIR}/log-utils.sh"
 
 BACKUP_MOUNT="${BACKUP_MOUNT:-/mnt/backup}"
 BACKUP_DEST="${BACKUP_MOUNT}/configs"
+# rsync -a copies source modes; a backup must never be world-writable
+NO_WORLD_WRITE="--chmod=o-w"
 
 # Parse arguments
 for arg in "$@"; do
@@ -61,14 +63,14 @@ mkdir -p "${BACKUP_DEST}/homeserver" "${BACKUP_DEST}/system" "${BACKUP_DEST}/pro
 
 # Rsync server configs (mirror)
 log_msg "INFO" "$SCRIPT_NAME" "Syncing /opt/homeserver/configs/ ..."
-if ! rsync -a --delete $DRY_RUN_FLAG /opt/homeserver/configs/ "${BACKUP_DEST}/homeserver/configs/"; then
+if ! rsync -a --delete "$NO_WORLD_WRITE" $DRY_RUN_FLAG /opt/homeserver/configs/ "${BACKUP_DEST}/homeserver/configs/"; then
     log_msg "ERROR" "$SCRIPT_NAME" "rsync failed for /opt/homeserver/configs/"
     FAILURES=$((FAILURES + 1))
 fi
 
 # Rsync server scripts (mirror)
 log_msg "INFO" "$SCRIPT_NAME" "Syncing /opt/homeserver/scripts/ ..."
-if ! rsync -a --delete $DRY_RUN_FLAG /opt/homeserver/scripts/ "${BACKUP_DEST}/homeserver/scripts/"; then
+if ! rsync -a --delete "$NO_WORLD_WRITE" $DRY_RUN_FLAG /opt/homeserver/scripts/ "${BACKUP_DEST}/homeserver/scripts/"; then
     log_msg "ERROR" "$SCRIPT_NAME" "rsync failed for /opt/homeserver/scripts/"
     FAILURES=$((FAILURES + 1))
 fi
@@ -78,7 +80,7 @@ fi
 # fetched from Proton Pass at runtime, never stored on disk.
 if [[ -d /etc/proton-mail-utils ]]; then
     log_msg "INFO" "$SCRIPT_NAME" "Syncing /etc/proton-mail-utils/ ..."
-    if ! rsync -a --delete $DRY_RUN_FLAG /etc/proton-mail-utils/ "${BACKUP_DEST}/proton-mail-utils/"; then
+    if ! rsync -a --delete "$NO_WORLD_WRITE" $DRY_RUN_FLAG /etc/proton-mail-utils/ "${BACKUP_DEST}/proton-mail-utils/"; then
         log_msg "ERROR" "$SCRIPT_NAME" "rsync failed for /etc/proton-mail-utils/"
         FAILURES=$((FAILURES + 1))
     fi
@@ -126,7 +128,7 @@ if [[ -d /opt/homeserver/.git/hooks ]]; then
     if $DRY_RUN; then
         log_msg "INFO" "$SCRIPT_NAME" "dry-run: would sync .git/hooks/"
     else
-        rsync -a $DRY_RUN_FLAG /opt/homeserver/.git/hooks/ "${BACKUP_DEST}/homeserver/git-hooks/" || { log_msg "WARN" "$SCRIPT_NAME" "Failed to sync .git/hooks/"; }
+        rsync -a "$NO_WORLD_WRITE" $DRY_RUN_FLAG /opt/homeserver/.git/hooks/ "${BACKUP_DEST}/homeserver/git-hooks/" || { log_msg "WARN" "$SCRIPT_NAME" "Failed to sync .git/hooks/"; }
     fi
 fi
 

@@ -150,7 +150,9 @@ if ! command -v gitleaks &>/dev/null; then
     arch=$(uname -m)
     [[ "$arch" == "x86_64" ]] && arch="x64" || arch="arm64"
     curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_${arch}.tar.gz" | tar xz -C /usr/local/bin gitleaks
-    chmod +x /usr/local/bin/gitleaks
+    # The release archive carries the builder's uid; root jobs run this binary
+    chown root:root /usr/local/bin/gitleaks
+    chmod 755 /usr/local/bin/gitleaks
     print_success "gitleaks installed ($(gitleaks version))"
 else
     print_info "gitleaks already installed"

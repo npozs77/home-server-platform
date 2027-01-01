@@ -24,6 +24,8 @@ source "${UTILS_DIR}/log-utils.sh"
 BACKUP_MOUNT="${BACKUP_MOUNT:-/mnt/backup}"
 SERVICES_CONFIG="${SERVICES_CONFIG:-/opt/homeserver/configs/helper-services/services.yml}"
 DATA_BASE="${DATA_BASE:-/mnt/data/services}"
+# rsync -a copies source modes; a backup must never be world-writable
+NO_WORLD_WRITE="--chmod=o-w"
 
 # Parse arguments
 for arg in "$@"; do
@@ -145,7 +147,7 @@ backup_service() {
         for copy in "$backup_dest"/data-????????_??????; do
             [[ -d "$copy" ]] && link_args=(--link-dest="$copy")
         done
-        rsync -a --delete --exclude='.mongodb/' ${link_args[@]+"${link_args[@]}"} \
+        rsync -a --delete "$NO_WORLD_WRITE" --exclude='.mongodb/' ${link_args[@]+"${link_args[@]}"} \
             "${data_dir}/" "${backup_dest}/data-${timestamp}.partial/" || rsync_rc=$?
         if [[ $rsync_rc -eq 0 || $rsync_rc -eq 24 ]]; then
             mv "${backup_dest}/data-${timestamp}.partial" "${backup_dest}/data-${timestamp}"
@@ -169,7 +171,7 @@ backup_service() {
             if $DRY_RUN; then
                 log_msg "INFO" "$SCRIPT_NAME" "${svc}: dry-run — would rsync ${extra_path}"
             else
-                if rsync -a "$extra_path" "${backup_dest}/"; then
+                if rsync -a "$NO_WORLD_WRITE" "$extra_path" "${backup_dest}/"; then
                     log_msg "INFO" "$SCRIPT_NAME" "${svc}: synced additional path ${extra_path}"
                 else
                     log_msg "WARN" "$SCRIPT_NAME" "${svc}: rsync failed for ${extra_path}"
