@@ -26,6 +26,7 @@ Thumbs.db
 
 
 # Sensitive configuration files (restore from backups, not Git)
+.gitleaks.toml
 configs/.env
 configs/*-config.env
 configs/secrets.env
